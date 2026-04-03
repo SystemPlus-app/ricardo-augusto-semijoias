@@ -7,9 +7,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-public-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-cormorant);
+  --font-brand: var(--font-great-vibes);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,38 +50,40 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  /* ── Paleta Rose/Copper — Ricardo Augusto Semijóias ── */
+  --background: oklch(0.978 0.008 38);          /* off-white quente */
+  --foreground: oklch(0.18 0.03 32);            /* quase-preto quente */
+  --card: oklch(1 0 0 / 92%);
+  --card-foreground: oklch(0.18 0.03 32);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.18 0.03 32);
+  --primary: oklch(0.54 0.13 32);               /* rose-copper principal */
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.94 0.018 36);            /* blush claro */
+  --secondary-foreground: oklch(0.30 0.04 32);
+  --muted: oklch(0.95 0.012 36);
+  --muted-foreground: oklch(0.52 0.04 32);
+  --accent: oklch(0.92 0.022 36);               /* rose accent suave */
+  --accent-foreground: oklch(0.28 0.04 32);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --border: oklch(0.88 0.018 36);
+  --input: oklch(0.91 0.014 36);
+  --ring: oklch(0.56 0.13 32);
+  --chart-1: oklch(0.54 0.13 32);               /* rose copper */
+  --chart-2: oklch(0.65 0.10 52);               /* ouro quente */
+  --chart-3: oklch(0.58 0.12 15);               /* rose escuro */
+  --chart-4: oklch(0.73 0.08 58);               /* dourado claro */
+  --chart-5: oklch(0.44 0.10 32);               /* rose profundo */
+  --radius: 0.9rem;
+  /* ── Sidebar escura luxury ── */
+  --sidebar: oklch(0.08 0.008 32);              /* preto quente profundo */
+  --sidebar-foreground: oklch(0.96 0.008 36);
+  --sidebar-primary: oklch(0.72 0.11 38);       /* rose-gold nav active */
+  --sidebar-primary-foreground: oklch(0.14 0.028 32);
+  --sidebar-accent: oklch(0.14 0.018 32);
+  --sidebar-accent-foreground: oklch(0.97 0.008 36);
+  --sidebar-border: oklch(0.16 0.018 32);
+  --sidebar-ring: oklch(0.65 0.12 36);
 }
 
 .dark {
@@ -121,10 +124,33 @@
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
   }
+  body {
+    @apply bg-background text-foreground;
+    background-image:
+      linear-gradient(180deg, color-mix(in oklab, var(--primary) 5%, white) 0%, var(--background) 16%, var(--background) 100%);
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 35%, white);
+    color: var(--foreground);
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading tracking-[-0.02em];
+  }
+}
+
+@layer components {
+  .app-shell {
+    @apply rounded-3xl border border-border bg-white shadow-[0_8px_24px_rgba(24,50,71,0.06)];
+  }
+}
+
+@media print {
+  aside, nav, button, .no-print { display: none !important; }
+  body { background: white !important; }
 }
