@@ -119,6 +119,11 @@ export default function ClienteDetalhePage() {
   const [dialogDeletar, setDialogDeletar] = useState(false)
   const [deletando, setDeletando] = useState(false)
 
+  // Dialog mensagem editável
+  const [dialogMsg, setDialogMsg] = useState(false)
+  const [dialogMsgTitulo, setDialogMsgTitulo] = useState('')
+  const [dialogMsgTexto, setDialogMsgTexto] = useState('')
+
   // Vouchers
   const [vouchers, setVouchers] = useState<Voucher[]>([])
   const [dialogVoucher, setDialogVoucher] = useState(false)
@@ -200,6 +205,18 @@ export default function ClienteDetalhePage() {
     } finally {
       setSalvandoVip(false)
     }
+  }
+
+  function abrirDialogMsg(titulo: string, texto: string) {
+    setDialogMsgTitulo(titulo)
+    setDialogMsgTexto(texto)
+    setDialogMsg(true)
+  }
+
+  function enviarWhatsapp() {
+    if (!cliente) return
+    window.open(whatsappLink(cliente.telefone, dialogMsgTexto), '_blank')
+    setDialogMsg(false)
   }
 
   function abrirEdicao() {
@@ -470,35 +487,27 @@ export default function ClienteDetalhePage() {
               Cobrar saldo
             </a>
           )}
-          {cliente.aniversario && (
-            <a
-              href={whatsappLink(cliente.telefone, msgAniversario)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-pink-100 text-pink-700 border border-pink-200 px-3 py-1.5 text-xs font-medium hover:bg-pink-200 transition-colors"
-            >
-              <Cake className="w-3.5 h-3.5" />
-              Feliz aniversário
-            </a>
-          )}
-          <a
-            href={whatsappLink(cliente.telefone, msgPromocao)}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            onClick={() => abrirDialogMsg('Felicitar aniversário 🎂', msgAniversario)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-pink-100 text-pink-700 border border-pink-200 px-3 py-1.5 text-xs font-medium hover:bg-pink-200 transition-colors"
+          >
+            <Cake className="w-3.5 h-3.5" />
+            Feliz aniversário
+          </button>
+          <button
+            onClick={() => abrirDialogMsg('Enviar promoção ✨', msgPromocao)}
             className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200 px-3 py-1.5 text-xs font-medium hover:bg-purple-200 transition-colors"
           >
             <Star className="w-3.5 h-3.5" />
             Enviar promoção
-          </a>
-          <a
-            href={whatsappLink(cliente.telefone, msgOrcamento)}
-            target="_blank"
-            rel="noopener noreferrer"
+          </button>
+          <button
+            onClick={() => abrirDialogMsg('Pedir feedback 💬', msgOrcamento)}
             className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1.5 text-xs font-medium hover:bg-blue-200 transition-colors"
           >
             <MessageCircle className="w-3.5 h-3.5" />
             Pedir feedback
-          </a>
+          </button>
           <a
             href={`https://wa.me/${cliente.telefone.replace(/\D/g, '').startsWith('55') ? '' : '55'}${cliente.telefone.replace(/\D/g, '')}`}
             target="_blank"
@@ -702,6 +711,29 @@ export default function ClienteDetalhePage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Dialog mensagem editável */}
+      <AlertDialog open={dialogMsg} onOpenChange={setDialogMsg}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{dialogMsgTitulo}</AlertDialogTitle>
+            <AlertDialogDescription>Edite a mensagem antes de enviar pelo WhatsApp.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <Textarea
+            value={dialogMsgTexto}
+            onChange={(e) => setDialogMsgTexto(e.target.value)}
+            className="min-h-32 text-sm"
+            autoFocus
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={enviarWhatsapp} disabled={!dialogMsgTexto.trim()} className="gap-2 bg-green-600 hover:bg-green-700">
+              <MessageCircle className="w-4 h-4" />
+              Abrir WhatsApp
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Dialog editar cliente */}
       <AlertDialog open={dialogEditar} onOpenChange={setDialogEditar}>
