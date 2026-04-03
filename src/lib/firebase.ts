@@ -8,12 +8,7 @@
 // NEXT_PUBLIC_FIREBASE_APP_ID=
 
 import { initializeApp, getApps, getApp } from 'firebase/app'
-import {
-  initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
-  getFirestore,
-} from 'firebase/firestore'
+import { getFirestore } from 'firebase/firestore'
 import { getStorage } from 'firebase/storage'
 import { getAuth } from 'firebase/auth'
 
@@ -26,18 +21,8 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 }
 
-const isFirstInit = getApps().length === 0
-const app = isFirstInit ? initializeApp(firebaseConfig) : getApp()
-
-// Cache persistente: dados ficam salvos no dispositivo após 1ª carga
-const db = isFirstInit
-  ? initializeFirestore(app, {
-      localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager(),
-      }),
-    })
-  : getFirestore(app)
-
+const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig)
+const db = getFirestore(app)
 const storage = getStorage(app)
 const auth = getAuth(app)
 
