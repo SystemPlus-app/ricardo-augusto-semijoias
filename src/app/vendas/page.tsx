@@ -377,19 +377,6 @@ export default function VendasPage() {
                     <TableCell className="font-bold">{formatarMoeda(totalGeral)}</TableCell>
                     <TableCell colSpan={3} />
                   </TableRow>
-                  {FORMAS_CONTROLE.map(tipo => {
-                    const soma = somaControle(vendas, tipo)
-                    if (soma <= 0) return null
-                    return (
-                      <TableRow key={tipo} className="bg-gray-50">
-                        <TableCell colSpan={3} className="text-sm text-gray-500 italic">
-                          {labelFormaPagamento(tipo)} cobrado
-                        </TableCell>
-                        <TableCell className="text-sm font-medium text-gray-600">{formatarMoeda(soma)}</TableCell>
-                        <TableCell colSpan={3} />
-                      </TableRow>
-                    )
-                  })}
                 </tfoot>
               </Table>
             )
@@ -454,6 +441,31 @@ export default function VendasPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Card separado para totais de controle (Getnet, Rede, Pixnet cobrado) */}
+      {!carregando && FORMAS_CONTROLE.some(t => somaControle(vendasAtivas, t) > 0) && (
+        <Card className="border-gray-200">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
+              Cobrado do cliente (controle de maquininha)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {FORMAS_CONTROLE.map(tipo => {
+                const soma = somaControle(vendasAtivas, tipo)
+                if (soma <= 0) return null
+                return (
+                  <div key={tipo} className="flex items-center justify-between py-1">
+                    <span className="text-sm text-gray-600">{labelFormaPagamento(tipo)}</span>
+                    <span className="text-sm font-semibold text-gray-800">{formatarMoeda(soma)}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }
