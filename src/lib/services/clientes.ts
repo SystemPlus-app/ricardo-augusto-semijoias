@@ -21,6 +21,10 @@ export async function criarCliente(dados: ClienteInput): Promise<string> {
   return ref.id
 }
 
+export async function atualizarSaldoCliente(id: string, novoSaldo: number): Promise<void> {
+  await updateDoc(doc(db, COLECAO, id), { saldo: Math.max(0, novoSaldo), atualizadoEm: Timestamp.now() })
+}
+
 export async function atualizarCliente(id: string, dados: Partial<ClienteInput>): Promise<void> {
   // Replace undefined optional fields with deleteField() so Firestore removes them cleanly
   const payload: Record<string, unknown> = { atualizadoEm: Timestamp.now() }
@@ -46,11 +50,20 @@ export async function buscarClientePorId(id: string): Promise<Cliente | null> {
   return { id: snap.id, ...snap.data() } as Cliente
 }
 
-export function escutarClientes(callback: (clientes: Cliente[]) => void): Unsubscribe {
+export function escutarClientes(
+  callback: (clientes: Cliente[]) => void,
+  onError?: (error: Error) => void
+): Unsubscribe {
   const q = query(collection(db, COLECAO), orderBy('nome'))
-  return onSnapshot(q, snap => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() } as Cliente)))
-  })
+  return onSnapshot(
+    q,
+    snap => {
+      callback(snap.docs.map(d => ({ id: d.id, ...d.data() } as Cliente)))
+    },
+    error => {
+      onError?.(error)
+    }
+  )
 }
 
 export function escutarCliente(id: string, callback: (cliente: Cliente | null) => void): Unsubscribe {

@@ -23,6 +23,7 @@ import {
   Gift,
   Ticket,
   Trash2,
+  Receipt,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -47,6 +48,7 @@ import {
   escutarTransacoesCliente,
   registrarPagamento,
   atualizarCliente,
+  atualizarSaldoCliente,
   deletarCliente,
 } from '@/lib/services/clientes'
 import {
@@ -132,6 +134,24 @@ export default function ClienteDetalhePage() {
   const [criandoVoucher, setCriandoVoucher] = useState(false)
   const [dandoBaixa, setDandoBaixa] = useState<string | null>(null)
 
+  // Editar saldo devedor
+  const [editandoSaldo, setEditandoSaldo] = useState(false)
+  const [novoSaldo, setNovoSaldo] = useState('')
+  const [salvandoSaldo, setSalvandoSaldo] = useState(false)
+
+  // Comprovante de pagamento (pós-registro automático)
+  const [dialogComprovante, setDialogComprovante] = useState(false)
+  const [comprovanteValor, setComprovanteValor] = useState(0)
+  const [comprovanteRestante, setComprovanteRestante] = useState(0)
+  const [comprovanteData, setComprovanteData] = useState<Date>(new Date())
+  const [comprovanteDesc, setComprovanteDesc] = useState('')
+
+  // Comprovante manual (Ações Rápidas)
+  const [dialogComprovanteManual, setDialogComprovanteManual] = useState(false)
+  const [compManualValor, setCompManualValor] = useState('')
+  const [compManualData, setCompManualData] = useState('')
+  const [compManualDesc, setCompManualDesc] = useState('')
+
   useEffect(() => {
     if (!id) return
     const unsubCliente = escutarCliente(id, (c) => {
@@ -154,17 +174,62 @@ export default function ClienteDetalhePage() {
     }
     setRegistrando(true)
     try {
+      const restante = Math.max(0, (cliente?.saldo ?? 0) - valor)
       await registrarPagamento(id, valor, descPagamento.trim() || 'Pagamento')
-      toast.success('Pagamento registrado!')
+      setComprovanteValor(valor)
+      setComprovanteRestante(restante)
+      setComprovanteData(new Date())
+      setComprovanteDesc(descPagamento.trim() || 'Pagamento')
       setDialogPagamento(false)
       setValorPagamento('')
       setDescPagamento('')
       setErroPagamento('')
+      setDialogComprovante(true)
     } catch {
       toast.error('Erro ao registrar pagamento. Tente novamente.')
     } finally {
       setRegistrando(false)
     }
+  }
+
+  async function handleSalvarSaldo() {
+    const valor = parseFloat(novoSaldo.replace(',', '.'))
+    if (isNaN(valor) || valor < 0) {
+      toast.error('Informe um valor válido')
+      return
+    }
+    setSalvandoSaldo(true)
+    try {
+      await atualizarSaldoCliente(id, valor)
+      toast.success('Saldo atualizado!')
+      setEditandoSaldo(false)
+    } catch {
+      toast.error('Erro ao atualizar saldo.')
+    } finally {
+      setSalvandoSaldo(false)
+    }
+  }
+
+  function msgComprovante(): string {
+    if (!cliente) return ''
+    const nomeFirst = cliente.nome.split(' ')[0]
+    const dataFmt = comprovanteData.toLocaleDateString('pt-BR')
+    const horaFmt = comprovanteData.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    const linhas = [
+      `🧾 *Comprovante de Pagamento*`,
+      `Ricardo Augusto Semijóias`,
+      ``,
+      `👤 Cliente: ${cliente.nome}`,
+      `💳 Forma: ${comprovanteDesc}`,
+      `💰 Valor pago: *${formatarMoeda(comprovanteValor)}*`,
+      `📅 Data: ${dataFmt} às ${horaFmt}`,
+      comprovanteRestante > 0
+        ? `⚠️ Saldo restante: ${formatarMoeda(comprovanteRestante)}`
+        : `✅ Débito quitado!`,
+      ``,
+      `Obrigada, ${nomeFirst}! 💛`,
+    ]
+    return linhas.join('\n')
   }
 
   async function handleSalvarNome() {
@@ -403,12 +468,51 @@ export default function ClienteDetalhePage() {
 
       {/* Saldo */}
       {temDebito ? (
-        <div className="rounded-xl bg-orange-50 border border-orange-200 px-5 py-4 flex items-center justify-between">
-          <div>
-            <p className="text-sm text-orange-600 font-medium">Saldo devedor</p>
-            <p className="text-3xl font-bold text-orange-800 mt-0.5">{formatarMoeda(cliente.saldo)}</p>
-          </div>
-          <AlertCircle className="w-10 h-10 text-orange-400 opacity-60" />
+        <div className="rounded-xl bg-orange-50 border border-orange-200 px-5 py-4">
+          {editandoSaldo ? (
+            <div className="space-y-2">
+              <p className="text-sm text-orange-600 font-medium">Editar saldo devedor</p>
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium">R$</span>
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    value={novoSaldo}
+                    onChange={(e) => setNovoSaldo(e.target.value)}
+                    className="pl-9 h-10"
+                    autoFocus
+                  />
+                </div>
+                <Button size="sm" onClick={handleSalvarSaldo} disabled={salvandoSaldo} className="gap-1 bg-orange-600 hover:bg-orange-700">
+                  {salvandoSaldo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                  Salvar
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setEditandoSaldo(false)}>
+                  <X className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-orange-600 font-medium">Saldo devedor</p>
+                <p className="text-3xl font-bold text-orange-800 mt-0.5">{formatarMoeda(cliente.saldo)}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => { setNovoSaldo(cliente.saldo.toFixed(2)); setEditandoSaldo(true) }}
+                  className="text-orange-400 hover:text-orange-600 transition-colors"
+                  title="Editar valor devedor"
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
+                <AlertCircle className="w-10 h-10 text-orange-400 opacity-60" />
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="rounded-xl bg-green-50 border border-green-200 px-5 py-3 flex items-center gap-3">
@@ -451,28 +555,19 @@ export default function ClienteDetalhePage() {
               <MessageCircle className="w-4 h-4 text-green-600" />
               Ações Rápidas
             </CardTitle>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleToggleVip}
-                disabled={salvandoVip}
-                title={cliente.vip ? 'Remover VIP' : 'Marcar como VIP'}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
-                  cliente.vip
-                    ? 'bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-200'
-                    : 'bg-white text-gray-500 border-gray-200 hover:border-yellow-300 hover:text-yellow-700'
-                }`}
-              >
-                {salvandoVip ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Crown className="w-3.5 h-3.5" />}
-                {cliente.vip ? 'VIP' : 'Tornar VIP'}
-              </button>
-              <button
-                onClick={() => setDialogVoucher(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200 px-3 py-1.5 text-xs font-semibold hover:bg-purple-200 transition-colors"
-              >
-                <Ticket className="w-3.5 h-3.5" />
-                Criar Voucher
-              </button>
-            </div>
+            <button
+              onClick={handleToggleVip}
+              disabled={salvandoVip}
+              title={cliente.vip ? 'Remover VIP' : 'Marcar como VIP'}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
+                cliente.vip
+                  ? 'bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-200'
+                  : 'bg-white text-gray-500 border-gray-200 hover:border-yellow-300 hover:text-yellow-700'
+              }`}
+            >
+              {salvandoVip ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Crown className="w-3.5 h-3.5" />}
+              {cliente.vip ? 'VIP' : 'Tornar VIP'}
+            </button>
           </div>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
@@ -517,6 +612,26 @@ export default function ClienteDetalhePage() {
             <Phone className="w-3.5 h-3.5" />
             Abrir chat
           </a>
+          <button
+            onClick={() => {
+              const hoje = new Date().toISOString().slice(0, 10)
+              setCompManualValor('')
+              setCompManualData(hoje)
+              setCompManualDesc('')
+              setDialogComprovanteManual(true)
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 text-teal-700 border border-teal-200 px-3 py-1.5 text-xs font-medium hover:bg-teal-200 transition-colors"
+          >
+            <Receipt className="w-3.5 h-3.5" />
+            Comprovante
+          </button>
+          <button
+            onClick={() => setDialogVoucher(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200 px-3 py-1.5 text-xs font-medium hover:bg-purple-200 transition-colors"
+          >
+            <Ticket className="w-3.5 h-3.5" />
+            Criar Voucher
+          </button>
         </CardContent>
       </Card>
 
@@ -865,6 +980,197 @@ export default function ClienteDetalhePage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Dialog comprovante */}
+      <AlertDialog open={dialogComprovante} onOpenChange={setDialogComprovante}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Comprovante de Pagamento</AlertDialogTitle>
+            <AlertDialogDescription>Pagamento registrado com sucesso. Envie o comprovante pelo WhatsApp.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="rounded-xl border-2 border-dashed border-green-300 bg-green-50 px-5 py-4 space-y-3">
+            <div className="text-center border-b border-green-200 pb-3">
+              <p className="text-xs text-green-600 font-medium uppercase tracking-wide">Ricardo Augusto Semijóias</p>
+              <p className="text-base font-bold text-gray-800 mt-0.5">Comprovante de Pagamento</p>
+            </div>
+            <div className="space-y-1.5 text-sm">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Cliente</span>
+                <span className="font-medium text-gray-800">{cliente.nome}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Forma</span>
+                <span className="font-medium text-gray-800">{comprovanteDesc}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Valor pago</span>
+                <span className="font-bold text-green-700">{formatarMoeda(comprovanteValor)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Data</span>
+                <span className="font-medium text-gray-800">
+                  {comprovanteData.toLocaleDateString('pt-BR')} às {comprovanteData.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-green-200 pt-1.5 mt-1.5">
+                <span className="text-gray-500">Saldo restante</span>
+                <span className={`font-bold ${comprovanteRestante === 0 ? 'text-green-700' : 'text-orange-700'}`}>
+                  {comprovanteRestante === 0 ? 'Quitado ✓' : formatarMoeda(comprovanteRestante)}
+                </span>
+              </div>
+            </div>
+          </div>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <AlertDialogCancel>Fechar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!cliente) return
+                const msg = msgComprovante()
+                const numero = cliente.telefone.replace(/\D/g, '')
+                const com55 = numero.startsWith('55') ? numero : `55${numero}`
+                window.open(`https://wa.me/${com55}?text=${encodeURIComponent(msg)}`, '_blank')
+                setDialogComprovante(false)
+              }}
+              className="gap-2 bg-green-600 hover:bg-green-700"
+            >
+              <MessageCircle className="w-4 h-4" />
+              Enviar comprovante no WhatsApp
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Dialog comprovante manual (Ações Rápidas) */}
+      <AlertDialog open={dialogComprovanteManual} onOpenChange={setDialogComprovanteManual}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Receipt className="w-4 h-4 text-teal-600" />
+              Gerar Comprovante
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Preencha os dados e envie o comprovante para <strong>{cliente.nome}</strong>.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="comp-valor">Valor pago (R$) <span className="text-red-500">*</span></Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium">R$</span>
+                <Input
+                  id="comp-valor"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0.01"
+                  value={compManualValor}
+                  onChange={(e) => setCompManualValor(e.target.value)}
+                  placeholder="0,00"
+                  className="h-10 pl-9"
+                  autoFocus
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="comp-data">Data do pagamento <span className="text-red-500">*</span></Label>
+              <Input
+                id="comp-data"
+                type="date"
+                value={compManualData}
+                onChange={(e) => setCompManualData(e.target.value)}
+                className="h-10"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="comp-desc">Forma de pagamento <span className="text-gray-400 font-normal text-xs">(opcional)</span></Label>
+              <Input
+                id="comp-desc"
+                value={compManualDesc}
+                onChange={(e) => setCompManualDesc(e.target.value)}
+                placeholder="Ex: Pix, dinheiro, cartão..."
+                className="h-10"
+              />
+            </div>
+            {(() => {
+              const v = parseFloat(compManualValor.replace(',', '.'))
+              if (!v || v <= 0) return null
+              const restante = Math.max(0, cliente.saldo - v)
+              return (
+                <div className="rounded-xl border-2 border-dashed border-teal-300 bg-teal-50 px-4 py-3 space-y-2">
+                  <div className="text-center border-b border-teal-200 pb-2">
+                    <p className="text-[10px] text-teal-600 font-semibold uppercase tracking-wide">Ricardo Augusto Semijóias</p>
+                    <p className="text-sm font-bold text-gray-800">Comprovante de Pagamento</p>
+                  </div>
+                  <div className="space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Cliente</span>
+                      <span className="font-medium text-gray-800">{cliente.nome}</span>
+                    </div>
+                    {compManualDesc && (
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Forma</span>
+                        <span className="font-medium text-gray-800">{compManualDesc}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Valor pago</span>
+                      <span className="font-bold text-green-700">{formatarMoeda(v)}</span>
+                    </div>
+                    {compManualData && (
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Data</span>
+                        <span className="font-medium text-gray-800">
+                          {new Date(compManualData + 'T12:00:00').toLocaleDateString('pt-BR')}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between border-t border-teal-200 pt-1 mt-1">
+                      <span className="text-gray-500">Saldo restante</span>
+                      <span className={`font-bold ${restante === 0 ? 'text-green-700' : 'text-orange-700'}`}>
+                        {restante === 0 ? 'Quitado ✓' : formatarMoeda(restante)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )
+            })()}
+          </div>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!compManualValor || parseFloat(compManualValor) <= 0 || !compManualData}
+              onClick={() => {
+                const v = parseFloat(compManualValor.replace(',', '.'))
+                const restante = Math.max(0, cliente.saldo - v)
+                const dataFmt = new Date(compManualData + 'T12:00:00').toLocaleDateString('pt-BR')
+                const nomeFirst = cliente.nome.split(' ')[0]
+                const linhas = [
+                  `🧾 *Comprovante de Pagamento*`,
+                  `Ricardo Augusto Semijóias`,
+                  ``,
+                  `👤 Cliente: ${cliente.nome}`,
+                  compManualDesc ? `💳 Forma: ${compManualDesc}` : null,
+                  `💰 Valor pago: *${formatarMoeda(v)}*`,
+                  `📅 Data: ${dataFmt}`,
+                  restante > 0
+                    ? `⚠️ Saldo restante: ${formatarMoeda(restante)}`
+                    : `✅ Débito quitado!`,
+                  ``,
+                  `Obrigada, ${nomeFirst}! 💛`,
+                ].filter(Boolean).join('\n')
+                const numero = cliente.telefone.replace(/\D/g, '')
+                const com55 = numero.startsWith('55') ? numero : `55${numero}`
+                window.open(`https://wa.me/${com55}?text=${encodeURIComponent(linhas)}`, '_blank')
+                setDialogComprovanteManual(false)
+              }}
+              className="gap-2 bg-teal-600 hover:bg-teal-700"
+            >
+              <MessageCircle className="w-4 h-4" />
+              Enviar no WhatsApp
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Dialog pagamento */}
       <AlertDialog open={dialogPagamento} onOpenChange={setDialogPagamento}>
         <AlertDialogContent>
@@ -914,6 +1220,23 @@ export default function ClienteDetalhePage() {
                 className="h-10"
               />
             </div>
+            {(() => {
+              const v = parseFloat(valorPagamento.replace(',', '.'))
+              if (!v || v <= 0 || v > cliente.saldo + 0.01) return null
+              const restante = Math.max(0, cliente.saldo - v)
+              return (
+                <div className={`rounded-lg border px-4 py-3 ${restante === 0 ? 'border-green-300 bg-green-50' : 'border-orange-200 bg-orange-50'}`}>
+                  {restante === 0 ? (
+                    <p className="text-sm text-green-700 font-medium">Débito será quitado integralmente</p>
+                  ) : (
+                    <>
+                      <p className="text-xs text-orange-600 font-medium">Saldo restante após pagamento</p>
+                      <p className="text-lg font-bold text-orange-800">{formatarMoeda(restante)}</p>
+                    </>
+                  )}
+                </div>
+              )
+            })()}
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => { setValorPagamento(''); setDescPagamento(''); setErroPagamento('') }}>

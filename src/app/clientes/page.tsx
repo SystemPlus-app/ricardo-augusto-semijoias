@@ -31,10 +31,17 @@ export default function ClientesPage() {
   const [apenasDevedores, setApenasDevedores] = useState(false)
 
   useEffect(() => {
-    const unsub = escutarClientes((lista) => {
-      setClientes(lista)
-      setCarregando(false)
-    })
+    const unsub = escutarClientes(
+      (lista) => {
+        setClientes(lista)
+        setCarregando(false)
+      },
+      (error) => {
+        console.error('Erro ao carregar clientes:', error)
+        setCarregando(false)
+        toast.error('Nao foi possivel carregar clientes. Verifique Firebase, permissoes e variaveis da Vercel.')
+      }
+    )
     return unsub
   }, [])
 
