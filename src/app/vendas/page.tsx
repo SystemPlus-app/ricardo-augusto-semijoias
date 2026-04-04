@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
-import { ShoppingBag, Plus, Eye, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ShoppingBag, Plus, Eye, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -15,7 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { buscarVendasPorIntervalo } from '@/lib/services/vendas'
+import { buscarVendasPorIntervalo, deletarVenda } from '@/lib/services/vendas'
 import { formatarMoeda, formatarDataHora, labelFormaPagamento } from '@/lib/utils'
 import type { Venda } from '@/types'
 
@@ -69,6 +69,21 @@ export default function VendasPage() {
 
   const [vendas, setVendas] = useState<Venda[]>([])
   const [carregando, setCarregando] = useState(true)
+  const [deletando, setDeletando] = useState<string | null>(null)
+
+  async function handleDeletar(id: string) {
+    if (!confirm('Deletar esta venda permanentemente? Esta ação não pode ser desfeita.')) return
+    setDeletando(id)
+    try {
+      await deletarVenda(id)
+      setVendas(prev => prev.filter(v => v.id !== id))
+      toast.success('Venda deletada')
+    } catch {
+      toast.error('Erro ao deletar venda')
+    } finally {
+      setDeletando(null)
+    }
+  }
 
   const buscar = useCallback(async () => {
     setCarregando(true)
@@ -361,12 +376,25 @@ export default function VendasPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Link href={`/vendas/${venda.id}`}>
-                          <Button variant="outline" size="sm" className="gap-1">
-                            <Eye className="w-3.5 h-3.5" />
-                            Ver
-                          </Button>
-                        </Link>
+                        <div className="flex items-center justify-end gap-2">
+                          <Link href={`/vendas/${venda.id}`}>
+                            <Button variant="outline" size="sm" className="gap-1">
+                              <Eye className="w-3.5 h-3.5" />
+                              Ver
+                            </Button>
+                          </Link>
+                          {venda.status === 'cancelada' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="gap-1 text-red-600 border-red-200 hover:bg-red-50"
+                              onClick={() => handleDeletar(venda.id)}
+                              disabled={deletando === venda.id}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

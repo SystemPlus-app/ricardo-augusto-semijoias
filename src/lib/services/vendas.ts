@@ -1,5 +1,5 @@
 import {
-  collection, doc, addDoc, updateDoc, getDocs, getDoc,
+  collection, doc, addDoc, updateDoc, deleteDoc, getDocs, getDoc,
   query, orderBy, Timestamp, where, runTransaction,
   onSnapshot, type Unsubscribe, limit
 } from 'firebase/firestore'
@@ -92,6 +92,10 @@ export function escutarVendas(callback: (vendas: Venda[]) => void, limite: numbe
   return onSnapshot(q, snap => {
     callback(snap.docs.map(d => ({ id: d.id, ...d.data() } as Venda)))
   })
+}
+
+export async function deletarVenda(id: string): Promise<void> {
+  await deleteDoc(doc(db, COLECAO, id))
 }
 
 export async function cancelarVenda(id: string, motivo: string): Promise<void> {

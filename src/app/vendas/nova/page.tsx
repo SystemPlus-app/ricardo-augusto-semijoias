@@ -137,9 +137,12 @@ function NovaVendaInner() {
   function validar(): boolean {
     const novosErros: Record<string, string> = {}
     const temAlgumaPrincipal = FORMAS_PRINCIPAIS.some(f => formasSelecionadas.has(f))
-    if (!temAlgumaPrincipal) {
+    const temApenasControle = !temAlgumaPrincipal && FORMAS_CONTROLE.some(f => {
+      return formasSelecionadas.has(f) && (parseFloat(valoresPagamento[f].replace(',', '.')) || 0) > 0
+    })
+    if (!temAlgumaPrincipal && !temApenasControle) {
       novosErros.pagamentos = 'Selecione pelo menos uma forma de pagamento'
-    } else if (total <= 0) {
+    } else if (temAlgumaPrincipal && total <= 0) {
       novosErros.pagamentos = 'Informe um valor maior que zero em pelo menos uma forma de pagamento'
     }
     if (temMarcado && !clienteId) novosErros.cliente = 'Selecione um cliente para vendas marcadas (fiado)'
