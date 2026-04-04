@@ -10,7 +10,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { buscarClientes } from '@/lib/services/clientes'
 import { criarVenda } from '@/lib/services/vendas'
@@ -65,8 +64,6 @@ function NovaVendaInner() {
 
   const [clienteId, setClienteId] = useState<string>('')
   const [descricao, setDescricao] = useState('')
-  const [subtotalStr, setSubtotalStr] = useState('')
-  const [descontoStr, setDescontoStr] = useState('')
 
   const [formasSelecionadas, setFormasSelecionadas] = useState<Set<FormaPagamentoTipo>>(new Set())
   const [valoresPagamento, setValoresPagamento] = useState<Record<FormaPagamentoTipo, string>>(EMPTY_VALORES)
@@ -97,16 +94,10 @@ function NovaVendaInner() {
     }
   }, [searchParams])
 
-  const subtotal = parseFloat(subtotalStr.replace(',', '.')) || 0
-  const desconto = parseFloat(descontoStr.replace(',', '.')) || 0
-  const total = Math.max(0, subtotal - desconto)
-
-  // Apenas formas principais validam o total (controle não afeta)
-  const totalPago = FORMAS_PRINCIPAIS
+  // Total = soma dos valores das formas principais selecionadas
+  const total = FORMAS_PRINCIPAIS
     .filter(t => formasSelecionadas.has(t))
     .reduce((sum, tipo) => sum + (parseFloat(valoresPagamento[tipo].replace(',', '.')) || 0), 0)
-
-  const restante = total - totalPago
   const temMarcado = formasSelecionadas.has('marcado')
   const clienteSelecionado = clientes.find((c) => c.id === clienteId)
 
@@ -137,14 +128,6 @@ function NovaVendaInner() {
         setValoresPagamento((v) => ({ ...v, [tipo]: '' }))
       } else {
         novo.add(tipo)
-        // Auto-preenche o valor se for a única forma principal selecionada e total > 0
-        const principaisSelecionadas = FORMAS_PRINCIPAIS.filter(f => novo.has(f))
-        if (FORMAS_PRINCIPAIS.includes(tipo) && principaisSelecionadas.length === 1 && total > 0) {
-          setValoresPagamento((v) => ({
-            ...v,
-            [tipo]: total.toFixed(2).replace('.', ','),
-          }))
-        }
       }
       return novo
     })
@@ -153,17 +136,11 @@ function NovaVendaInner() {
 
   function validar(): boolean {
     const novosErros: Record<string, string> = {}
-    if (!subtotalStr || subtotal <= 0) novosErros.subtotal = 'Informe um valor de subtotal maior que zero'
-    if (desconto < 0) novosErros.desconto = 'Desconto não pode ser negativo'
-    if (desconto > subtotal) novosErros.desconto = 'Desconto não pode ser maior que o subtotal'
-
     const temAlgumaPrincipal = FORMAS_PRINCIPAIS.some(f => formasSelecionadas.has(f))
     if (!temAlgumaPrincipal) {
       novosErros.pagamentos = 'Selecione pelo menos uma forma de pagamento'
-    } else if (Math.abs(restante) > 0.01) {
-      novosErros.pagamentos = restante > 0
-        ? `Falta alocar ${formatarMoeda(restante)} nas formas de pagamento`
-        : `Excesso de ${formatarMoeda(Math.abs(restante))} nas formas de pagamento`
+    } else if (total <= 0) {
+      novosErros.pagamentos = 'Informe um valor maior que zero em pelo menos uma forma de pagamento'
     }
     if (temMarcado && !clienteId) novosErros.cliente = 'Selecione um cliente para vendas marcadas (fiado)'
     setErros(novosErros)
@@ -187,8 +164,8 @@ function NovaVendaInner() {
         clienteNome: clienteSelecionado?.nome,
         vendedor: '',
         descricao: descricao.trim(),
-        subtotal,
-        desconto,
+        subtotal: total,
+        desconto: 0,
         total,
         formasPagamento,
         temMarcado,
@@ -305,54 +282,6 @@ function NovaVendaInner() {
           </CardContent>
         </Card>
 
-        {/* Descrição */}
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Descrição dos Itens</CardTitle></CardHeader>
-          <CardContent>
-            <Textarea
-              value={descricao} onChange={(e) => setDescricao(e.target.value)}
-              placeholder="Ex: brinco dourado, pulseira prata, colar coração..." className="min-h-20"
-            />
-          </CardContent>
-        </Card>
-
-        {/* Valores */}
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Valores</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="subtotal">Subtotal (R$) <span className="text-red-500">*</span></Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium">R$</span>
-                  <Input id="subtotal" type="number" inputMode="decimal" step="0.01" min="0.01"
-                    value={subtotalStr}
-                    onChange={(e) => { setSubtotalStr(e.target.value); setErros((err) => { const n = { ...err }; delete n.subtotal; return n }) }}
-                    placeholder="0,00" className="h-10 pl-9" aria-invalid={!!erros.subtotal}
-                  />
-                </div>
-                {erros.subtotal && <p className="text-xs text-red-600 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{erros.subtotal}</p>}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="desconto">Desconto (R$) <span className="text-gray-400 font-normal text-xs">(opcional)</span></Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium">R$</span>
-                  <Input id="desconto" type="number" inputMode="decimal" step="0.01" min="0"
-                    value={descontoStr}
-                    onChange={(e) => { setDescontoStr(e.target.value); setErros((err) => { const n = { ...err }; delete n.desconto; return n }) }}
-                    placeholder="0,00" className="h-10 pl-9" aria-invalid={!!erros.desconto}
-                  />
-                </div>
-                {erros.desconto && <p className="text-xs text-red-600 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{erros.desconto}</p>}
-              </div>
-            </div>
-            <div className="rounded-xl bg-gray-900 text-white px-5 py-4 flex items-center justify-between">
-              <span className="text-sm font-medium text-gray-300">Total da Venda</span>
-              <span className="text-3xl font-bold tracking-tight">{formatarMoeda(total)}</span>
-            </div>
-          </CardContent>
-        </Card>
-
         {/* Formas de Pagamento */}
         <Card>
           <CardHeader className="pb-2">
@@ -429,17 +358,10 @@ function NovaVendaInner() {
                   </div>
                 ))}
 
-                {/* Indicador de restante (apenas formas principais) */}
-                <div className={`rounded-lg px-4 py-2.5 text-sm font-medium flex items-center justify-between ${
-                  Math.abs(restante) <= 0.01
-                    ? 'bg-green-50 text-green-800 border border-green-200'
-                    : restante > 0
-                    ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                    : 'bg-red-50 text-red-800 border border-red-200'
-                }`}>
-                  <span>{Math.abs(restante) <= 0.01 ? 'Valores conferem!' : restante > 0 ? 'Falta alocar:' : 'Excesso:'}</span>
-                  {Math.abs(restante) > 0.01 && <span className="font-bold text-base">{formatarMoeda(Math.abs(restante))}</span>}
-                  {Math.abs(restante) <= 0.01 && <span className="text-green-600">✓ {formatarMoeda(total)}</span>}
+                {/* Total da Venda */}
+                <div className="rounded-xl bg-gray-900 text-white px-5 py-4 flex items-center justify-between">
+                  <span className="text-sm font-medium text-gray-300">Total da Venda</span>
+                  <span className="text-3xl font-bold tracking-tight">{formatarMoeda(total)}</span>
                 </div>
               </div>
             )}
