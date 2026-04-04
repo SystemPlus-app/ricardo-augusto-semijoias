@@ -102,6 +102,19 @@ export async function cancelarVenda(id: string, motivo: string): Promise<void> {
   })
 }
 
+export async function editarVenda(
+  id: string,
+  dados: { formasPagamento: { tipo: string; valor: number }[]; total: number; subtotal: number; desconto: number; criadaEm: Date }
+): Promise<void> {
+  await updateDoc(doc(db, COLECAO, id), {
+    formasPagamento: dados.formasPagamento,
+    total: dados.total,
+    subtotal: dados.subtotal,
+    desconto: dados.desconto,
+    criadaEm: Timestamp.fromDate(dados.criadaEm),
+  })
+}
+
 export async function atualizarTaxaComissaoVenda(id: string, taxa: number): Promise<void> {
   await updateDoc(doc(db, COLECAO, id), { taxaComissaoOverride: taxa })
 }
