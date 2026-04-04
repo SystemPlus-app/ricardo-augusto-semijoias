@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Printer, FileText, TrendingUp, TrendingDown, Upload, CheckCircle, History } from 'lucide-react'
+import { Printer, FileText, TrendingUp, TrendingDown, Upload, CheckCircle, History, ChevronLeft, ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
-import { buscarVendas } from '@/lib/services/vendas'
+import { buscarVendas, buscarVendasPorIntervalo } from '@/lib/services/vendas'
 import { buscarDespesasPorPeriodo } from '@/lib/services/despesas'
 import { buscarFaturamentoHistorico, salvarFaturamentoHistorico, type FaturamentoHistorico } from '@/lib/services/faturamento_historico'
 import { formatarMoeda, labelFormaPagamento } from '@/lib/utils'
@@ -58,7 +58,7 @@ function getFaturamentoHistorico(ano: number, mes: number): number {
   return linha ? (linha.meses[mes - 1] ?? 0) : 0
 }
 
-type Aba = 'resumo' | 'comparativo'
+type Aba = 'dia' | 'resumo' | 'comparativo'
 
 // Todos os tipos de pagamento que somam no faturamento (exceto controle)
 const FORMAS_FATURAMENTO = [
@@ -67,12 +67,20 @@ const FORMAS_FATURAMENTO = [
   'getnet', 'rede', 'pixnet',
 ]
 
+function toDateStr(d: Date) { return d.toISOString().slice(0, 10) }
+function parseLocalDate(s: string): Date { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
+
 export default function RelatoriosPage() {
+  const hoje = toDateStr(new Date())
   const [todasVendas, setTodasVendas] = useState<Venda[]>([])
   const [carregando, setCarregando] = useState(true)
   const [aba, setAba] = useState<Aba>('resumo')
   const [mes, setMes] = useState(new Date().getMonth() + 1)
   const [ano, setAno] = useState(anoAtual)
+  // Aba Dia
+  const [diaStr, setDiaStr] = useState(hoje)
+  const [vendasDia, setVendasDia] = useState<Venda[]>([])
+  const [carregandoDia, setCarregandoDia] = useState(false)
   const [totalDespesas, setTotalDespesas] = useState(0)
   const [carregandoDespesas, setCarregandoDespesas] = useState(false)
   const [historicoData, setHistoricoData] = useState<FaturamentoHistorico[]>([])
@@ -97,6 +105,19 @@ export default function RelatoriosPage() {
       .catch(() => setHistoricoData([]))
       .finally(() => setCarregandoHistorico(false))
   }, [aba]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Carrega vendas do dia selecionado
+  useEffect(() => {
+    if (aba !== 'dia') return
+    setCarregandoDia(true)
+    const inicio = parseLocalDate(diaStr)
+    const fim = new Date(inicio)
+    fim.setHours(23, 59, 59, 999)
+    buscarVendasPorIntervalo(inicio, fim)
+      .then(setVendasDia)
+      .catch(() => setVendasDia([]))
+      .finally(() => setCarregandoDia(false))
+  }, [aba, diaStr])
 
   // Carrega despesas do mês ao mudar período
   useEffect(() => {
@@ -174,8 +195,11 @@ export default function RelatoriosPage() {
         </Button>
       </div>
 
-      {/* Tabs — apenas 2 */}
+      {/* Tabs */}
       <div className="flex gap-2 flex-wrap no-print">
+        <button className={tabStyle('dia')} onClick={() => setAba('dia')}>
+          Resumo do Dia
+        </button>
         <button className={tabStyle('resumo')} onClick={() => setAba('resumo')}>
           Resumo do Mês
         </button>
@@ -196,6 +220,154 @@ export default function RelatoriosPage() {
         </Card>
       ) : (
         <>
+          {/* ── ABA: Resumo do Dia ── */}
+          {aba === 'dia' && (
+            <div className="space-y-4">
+              {/* Seletor do dia */}
+              <Card className="no-print">
+                <CardContent className="pt-4">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <button
+                      onClick={() => { const d = parseLocalDate(diaStr); d.setDate(d.getDate() - 1); setDiaStr(toDateStr(d)) }}
+                      className="p-1.5 rounded-lg border hover:bg-accent transition-colors"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <input
+                      type="date"
+                      value={diaStr}
+                      max={hoje}
+                      onChange={e => setDiaStr(e.target.value)}
+                      className="border border-input rounded-lg px-3 py-1.5 text-sm bg-transparent focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                    <button
+                      onClick={() => { const d = parseLocalDate(diaStr); d.setDate(d.getDate() + 1); setDiaStr(toDateStr(d)) }}
+                      disabled={diaStr >= hoje}
+                      className="p-1.5 rounded-lg border hover:bg-accent transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                    {diaStr !== hoje && (
+                      <button onClick={() => setDiaStr(hoje)} className="text-sm text-primary underline underline-offset-2">
+                        Hoje
+                      </button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <p className="text-lg font-semibold text-gray-700">
+                Resumo — {parseLocalDate(diaStr).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
+              </p>
+
+              {carregandoDia ? (
+                <div className="space-y-3">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="h-10 bg-gray-100 rounded animate-pulse" />
+                  ))}
+                </div>
+              ) : (() => {
+                const ativas = vendasDia.filter(v => v.status === 'ativa')
+                const faturamentoDia = ativas.reduce((s, v) => s + v.total, 0)
+                const ticketMedioDia = ativas.length > 0 ? faturamentoDia / ativas.length : 0
+                return (
+                  <div className="space-y-4">
+                    {/* Cards */}
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                      <Card>
+                        <CardContent className="pt-4">
+                          <p className="text-sm text-gray-500">Faturamento</p>
+                          <p className="text-2xl font-bold text-gray-900 mt-1">{formatarMoeda(faturamentoDia)}</p>
+                          <p className="text-xs text-gray-400 mt-0.5">{ativas.length} vendas ativas</p>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardContent className="pt-4">
+                          <p className="text-sm text-gray-500">Ticket Médio</p>
+                          <p className="text-2xl font-bold text-gray-900 mt-1">{formatarMoeda(ticketMedioDia)}</p>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardContent className="pt-4">
+                          <p className="text-sm text-gray-500">Canceladas</p>
+                          <p className="text-2xl font-bold text-gray-900 mt-1">{vendasDia.length - ativas.length}</p>
+                        </CardContent>
+                      </Card>
+                    </div>
+
+                    {/* Lista de vendas */}
+                    {vendasDia.length === 0 ? (
+                      <Card>
+                        <CardContent className="pt-8 pb-8 text-center text-gray-400">
+                          <p className="text-sm">Nenhuma venda neste dia</p>
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-base">Vendas do dia</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Hora</TableHead>
+                                <TableHead>Cliente</TableHead>
+                                <TableHead>Total</TableHead>
+                                <TableHead>Pagamento(s)</TableHead>
+                                <TableHead>Status</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {vendasDia.map(v => (
+                                <TableRow key={v.id}>
+                                  <TableCell className="text-sm text-gray-600 whitespace-nowrap">
+                                    {v.criadaEm.toDate().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                  </TableCell>
+                                  <TableCell className="font-medium">
+                                    {v.clienteNome ?? <span className="text-gray-400 italic">Balcão</span>}
+                                  </TableCell>
+                                  <TableCell className="font-semibold">
+                                    <span className={v.status === 'cancelada' ? 'line-through text-gray-400' : ''}>
+                                      {formatarMoeda(v.total)}
+                                    </span>
+                                  </TableCell>
+                                  <TableCell>
+                                    <div className="flex flex-wrap gap-1">
+                                      {v.formasPagamento.map((fp, idx) => (
+                                        <span key={idx} className="text-xs text-gray-600">
+                                          {labelFormaPagamento(fp.tipo)}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell>
+                                    {v.status === 'ativa' ? (
+                                      <span className="inline-flex items-center rounded-full bg-green-100 text-green-800 border border-green-200 px-2 py-0.5 text-xs font-medium">Ativa</span>
+                                    ) : (
+                                      <span className="inline-flex items-center rounded-full bg-red-100 text-red-700 border border-red-200 px-2 py-0.5 text-xs font-medium">Cancelada</span>
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                            <tfoot>
+                              <TableRow className="bg-gray-50 border-t-2 font-bold">
+                                <TableCell colSpan={2}>Total</TableCell>
+                                <TableCell className="font-bold">{formatarMoeda(faturamentoDia)}</TableCell>
+                                <TableCell colSpan={2} />
+                              </TableRow>
+                            </tfoot>
+                          </Table>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </div>
+                )
+              })()}
+            </div>
+          )}
+
           {/* ── ABA: Resumo do Mês ── */}
           {aba === 'resumo' && (
             <div className="space-y-4">
@@ -205,7 +377,7 @@ export default function RelatoriosPage() {
                   <div className="flex gap-3 flex-wrap items-center">
                     <div className="w-44">
                       <Select value={String(mes)} onValueChange={(v) => setMes(Number(v))}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectTrigger><SelectValue>{MESES_FULL[mes - 1]}</SelectValue></SelectTrigger>
                         <SelectContent>
                           {MESES_FULL.map((label, i) => (
                             <SelectItem key={i + 1} value={String(i + 1)}>{label}</SelectItem>

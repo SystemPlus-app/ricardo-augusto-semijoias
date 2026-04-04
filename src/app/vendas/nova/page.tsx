@@ -71,6 +71,8 @@ function NovaVendaInner() {
   const [formasSelecionadas, setFormasSelecionadas] = useState<Set<FormaPagamentoTipo>>(new Set())
   const [valoresPagamento, setValoresPagamento] = useState<Record<FormaPagamentoTipo, string>>(EMPTY_VALORES)
 
+  const [dataVenda, setDataVenda] = useState(() => new Date().toISOString().slice(0, 10))
+
   const [erros, setErros] = useState<Record<string, string>>({})
   const [salvando, setSalvando] = useState(false)
 
@@ -199,7 +201,12 @@ function NovaVendaInner() {
             .map(p => ({ dataVencimento: p.dataVencimento, valor: parseFloat(p.valor.replace(',', '.')) }))
         : []
 
-      await criarVenda(dados, parcelasValidas.length > 0 ? parcelasValidas : undefined)
+      // Usa a data escolhida + hora atual para manter a ordenação correta
+      const [y, m, d] = dataVenda.split('-').map(Number)
+      const dataTimestamp = new Date()
+      dataTimestamp.setFullYear(y, m - 1, d)
+
+      await criarVenda(dados, parcelasValidas.length > 0 ? parcelasValidas : undefined, dataTimestamp)
       toast.success('Venda registrada com sucesso!')
       router.push('/vendas')
     } catch (erro) {
@@ -267,6 +274,34 @@ function NovaVendaInner() {
                 </p>
               </div>
             )}
+          </CardContent>
+        </Card>
+
+        {/* Data da Venda */}
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-gray-500" />
+            Data da Venda
+          </CardTitle></CardHeader>
+          <CardContent>
+            <div className="space-y-1.5">
+              <Label htmlFor="dataVenda">
+                Data <span className="text-gray-400 font-normal text-xs">(padrão: hoje)</span>
+              </Label>
+              <input
+                id="dataVenda"
+                type="date"
+                value={dataVenda}
+                max={new Date().toISOString().slice(0, 10)}
+                onChange={e => setDataVenda(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              {dataVenda !== new Date().toISOString().slice(0, 10) && (
+                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-1.5">
+                  A venda será registrada em {new Date(dataVenda + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
+                </p>
+              )}
+            </div>
           </CardContent>
         </Card>
 

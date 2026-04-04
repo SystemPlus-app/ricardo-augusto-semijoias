@@ -9,8 +9,8 @@ import { criarParcelasNaTransacao } from './parcelas'
 
 const COLECAO = 'vendas'
 
-export async function criarVenda(dados: VendaInput, parcelas?: ParcelaFiadoInput[]): Promise<string> {
-  const agora = Timestamp.now()
+export async function criarVenda(dados: VendaInput, parcelas?: ParcelaFiadoInput[], dataVenda?: Date): Promise<string> {
+  const agora = dataVenda ? Timestamp.fromDate(dataVenda) : Timestamp.now()
 
   let vendaId: string = ''
 
@@ -104,6 +104,17 @@ export async function cancelarVenda(id: string, motivo: string): Promise<void> {
 
 export async function atualizarTaxaComissaoVenda(id: string, taxa: number): Promise<void> {
   await updateDoc(doc(db, COLECAO, id), { taxaComissaoOverride: taxa })
+}
+
+export async function buscarVendasPorIntervalo(inicio: Date, fim: Date): Promise<Venda[]> {
+  const q = query(
+    collection(db, COLECAO),
+    where('criadaEm', '>=', Timestamp.fromDate(inicio)),
+    where('criadaEm', '<=', Timestamp.fromDate(fim)),
+    orderBy('criadaEm', 'desc')
+  )
+  const snap = await getDocs(q)
+  return snap.docs.map(d => ({ id: d.id, ...d.data() } as Venda))
 }
 
 export async function buscarVendasHoje(): Promise<Venda[]> {
