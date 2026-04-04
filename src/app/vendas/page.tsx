@@ -109,6 +109,24 @@ export default function VendasPage() {
   const vendasAtivas = vendas.filter(v => v.status === 'ativa')
   const totalGeral = vendasAtivas.reduce((s, v) => s + v.total, 0)
 
+  const FORMAS_CONTROLE = ['getnet', 'rede', 'pixnet'] as const
+  type FormaControle = typeof FORMAS_CONTROLE[number]
+
+  function somaControle(vs: Venda[], tipo: FormaControle): number {
+    return vs
+      .filter(v => v.status === 'ativa')
+      .reduce((s, v) => {
+        const fp = v.formasPagamento.find(f => f.tipo === tipo)
+        return s + (fp?.valor ?? 0)
+      }, 0)
+  }
+
+  const totaisControleGeral: Record<FormaControle, number> = {
+    getnet: somaControle(vendasAtivas, 'getnet'),
+    rede: somaControle(vendasAtivas, 'rede'),
+    pixnet: somaControle(vendasAtivas, 'pixnet'),
+  }
+
   // Agrupamento por dia para modos mensal/anual/periodo
   const vendasPorDia: [string, Venda[]][] = (() => {
     if (modo === 'dia') return []
@@ -359,6 +377,19 @@ export default function VendasPage() {
                     <TableCell className="font-bold">{formatarMoeda(totalGeral)}</TableCell>
                     <TableCell colSpan={3} />
                   </TableRow>
+                  {FORMAS_CONTROLE.map(tipo => {
+                    const soma = somaControle(vendas, tipo)
+                    if (soma <= 0) return null
+                    return (
+                      <TableRow key={tipo} className="bg-gray-50">
+                        <TableCell colSpan={3} className="text-sm text-gray-500 italic">
+                          {labelFormaPagamento(tipo)} cobrado
+                        </TableCell>
+                        <TableCell className="text-sm font-medium text-gray-600">{formatarMoeda(soma)}</TableCell>
+                        <TableCell colSpan={3} />
+                      </TableRow>
+                    )
+                  })}
                 </tfoot>
               </Table>
             )
@@ -376,6 +407,9 @@ export default function VendasPage() {
                     <TableHead>Data</TableHead>
                     <TableHead className="text-center">N° Vendas</TableHead>
                     <TableHead className="text-right">Total do dia</TableHead>
+                    {FORMAS_CONTROLE.filter(t => totaisControleGeral[t] > 0).map(t => (
+                      <TableHead key={t} className="text-right text-gray-400 text-xs">{labelFormaPagamento(t)}</TableHead>
+                    ))}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -389,6 +423,14 @@ export default function VendasPage() {
                         </TableCell>
                         <TableCell className="text-center text-gray-600">{vs.length}</TableCell>
                         <TableCell className="text-right font-semibold">{formatarMoeda(totalDia)}</TableCell>
+                        {FORMAS_CONTROLE.filter(t => totaisControleGeral[t] > 0).map(t => {
+                          const soma = somaControle(vs, t)
+                          return (
+                            <TableCell key={t} className="text-right text-sm text-gray-500">
+                              {soma > 0 ? formatarMoeda(soma) : '—'}
+                            </TableCell>
+                          )
+                        })}
                       </TableRow>
                     )
                   })}
@@ -400,6 +442,11 @@ export default function VendasPage() {
                     </TableCell>
                     <TableCell className="text-center font-bold">{vendasAtivas.length}</TableCell>
                     <TableCell className="text-right font-bold">{formatarMoeda(totalGeral)}</TableCell>
+                    {FORMAS_CONTROLE.filter(t => totaisControleGeral[t] > 0).map(t => (
+                      <TableCell key={t} className="text-right font-semibold text-gray-600">
+                        {formatarMoeda(totaisControleGeral[t])}
+                      </TableCell>
+                    ))}
                   </TableRow>
                 </tfoot>
               </Table>
