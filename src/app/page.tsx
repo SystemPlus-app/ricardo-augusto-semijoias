@@ -17,13 +17,10 @@ import { ShoppingBag, TrendingUp, Users, Store, Plus, Banknote, CreditCard, QrCo
 
 interface BreakdownPagamento {
   dinheiro: number
-  getnet: number
-  getnetLiquido: number
-  rede: number
-  redeLiquido: number
+  getnetRecebido: number  // novo tipo getnet_recebido + legado getnet com valorLiquido
+  redeRecebido: number
+  pixnetRecebido: number
   pix: number
-  pixnet: number
-  pixnetLiquido: number
   marcado: number
 }
 
@@ -142,15 +139,19 @@ export default function PainelPage() {
   const clientesDevedores = clientes.filter((c) => c.ativo && c.saldo > 0)
   const totalFiado = clientesDevedores.reduce((sum, c) => sum + c.saldo, 0)
 
-  const breakdown: BreakdownPagamento = { dinheiro: 0, getnet: 0, getnetLiquido: 0, rede: 0, redeLiquido: 0, pix: 0, pixnet: 0, pixnetLiquido: 0, marcado: 0 }
+  const breakdown: BreakdownPagamento = { dinheiro: 0, getnetRecebido: 0, redeRecebido: 0, pixnetRecebido: 0, pix: 0, marcado: 0 }
   for (const venda of vendasAtivasHoje) {
     for (const fp of venda.formasPagamento) {
       if (fp.tipo === 'dinheiro') breakdown.dinheiro += fp.valor
-      else if (fp.tipo === 'getnet') { breakdown.getnet += fp.valor; breakdown.getnetLiquido += fp.valorLiquido ?? fp.valor }
-      else if (fp.tipo === 'rede') { breakdown.rede += fp.valor; breakdown.redeLiquido += fp.valorLiquido ?? fp.valor }
+      else if (fp.tipo === 'getnet_recebido') breakdown.getnetRecebido += fp.valor
+      else if (fp.tipo === 'rede_recebido') breakdown.redeRecebido += fp.valor
+      else if (fp.tipo === 'pixnet_recebido') breakdown.pixnetRecebido += fp.valor
       else if (fp.tipo === 'pix') breakdown.pix += fp.valor
-      else if (fp.tipo === 'pixnet') { breakdown.pixnet += fp.valor; breakdown.pixnetLiquido += fp.valorLiquido ?? fp.valor }
       else if (fp.tipo === 'marcado') breakdown.marcado += fp.valor
+      // legado: getnet/rede/pixnet com valorLiquido ainda contam como "recebido"
+      else if (fp.tipo === 'getnet' && fp.valorLiquido) breakdown.getnetRecebido += fp.valorLiquido
+      else if (fp.tipo === 'rede' && fp.valorLiquido) breakdown.redeRecebido += fp.valorLiquido
+      else if (fp.tipo === 'pixnet' && fp.valorLiquido) breakdown.pixnetRecebido += fp.valorLiquido
     }
   }
 
@@ -239,8 +240,8 @@ export default function PainelPage() {
               <CardContent>
                 <StatusCaixaBadge caixa={caixa} />
                 <p className="mt-2 text-xs text-white/70">
-                  <Link href="/caixa" className="underline underline-offset-2 hover:text-white">
-                    Ir para o caixa →
+                  <Link href="/vendas/nova" className="underline underline-offset-2 hover:text-white">
+                    Registrar venda →
                   </Link>
                 </p>
               </CardContent>
@@ -399,7 +400,7 @@ export default function PainelPage() {
         <CardContent className="space-y-4">
           {carregando ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {Array.from({ length: 5 }).map((_, i) => (
+              {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="h-20 rounded-xl bg-muted animate-pulse" />
               ))}
             </div>
@@ -407,74 +408,78 @@ export default function PainelPage() {
             <>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 {/* Dinheiro */}
-                <div className="flex items-start gap-3 rounded-xl border border-border bg-accent p-4">
+                <Link href="/vendas/nova?forma=dinheiro"
+                  className="flex items-start gap-3 rounded-xl border border-border bg-accent p-4 hover:bg-accent/70 hover:border-emerald-300 transition-colors group"
+                >
                   <Banknote className="h-5 w-5 shrink-0 text-emerald-700 mt-0.5" />
                   <div>
-                    <p className="text-xs text-muted-foreground">Dinheiro</p>
+                    <p className="text-xs text-muted-foreground group-hover:text-emerald-700 transition-colors">Dinheiro</p>
                     <p className="text-sm font-semibold text-foreground">{formatarMoeda(breakdown.dinheiro)}</p>
                   </div>
-                </div>
+                </Link>
 
-                {/* Getnet */}
-                <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
+                {/* Getnet Recebido */}
+                <Link href="/vendas/nova?forma=getnet_recebido"
+                  className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 hover:bg-blue-100 hover:border-blue-400 transition-colors group"
+                >
                   <CreditCard className="h-5 w-5 shrink-0 text-blue-700 mt-0.5" />
                   <div className="min-w-0">
-                    <p className="text-xs text-blue-600 font-medium">Getnet</p>
-                    <p className="text-sm font-semibold text-blue-900">{formatarMoeda(breakdown.getnet)}</p>
-                    {breakdown.getnetLiquido !== breakdown.getnet && (
-                      <p className="text-[10px] text-blue-500 mt-0.5">entra: {formatarMoeda(breakdown.getnetLiquido)}</p>
-                    )}
+                    <p className="text-xs text-blue-600 font-medium">Getnet Recebido</p>
+                    <p className="text-sm font-semibold text-blue-900">{formatarMoeda(breakdown.getnetRecebido)}</p>
                   </div>
-                </div>
+                </Link>
 
-                {/* Rede */}
-                <div className="flex items-start gap-3 rounded-xl border border-purple-200 bg-purple-50 p-4">
+                {/* Rede Recebido */}
+                <Link href="/vendas/nova?forma=rede_recebido"
+                  className="flex items-start gap-3 rounded-xl border border-purple-200 bg-purple-50 p-4 hover:bg-purple-100 hover:border-purple-400 transition-colors group"
+                >
                   <CreditCard className="h-5 w-5 shrink-0 text-purple-700 mt-0.5" />
                   <div className="min-w-0">
-                    <p className="text-xs text-purple-600 font-medium">Rede</p>
-                    <p className="text-sm font-semibold text-purple-900">{formatarMoeda(breakdown.rede)}</p>
-                    {breakdown.redeLiquido !== breakdown.rede && (
-                      <p className="text-[10px] text-purple-500 mt-0.5">entra: {formatarMoeda(breakdown.redeLiquido)}</p>
-                    )}
+                    <p className="text-xs text-purple-600 font-medium">Rede Recebido</p>
+                    <p className="text-sm font-semibold text-purple-900">{formatarMoeda(breakdown.redeRecebido)}</p>
                   </div>
-                </div>
+                </Link>
 
-                {/* Pix */}
-                <div className="flex items-start gap-3 rounded-xl border border-border bg-accent p-4">
-                  <QrCode className="h-5 w-5 shrink-0 text-violet-700 mt-0.5" />
-                  <div>
-                    <p className="text-xs text-muted-foreground">Pix</p>
-                    <p className="text-sm font-semibold text-foreground">{formatarMoeda(breakdown.pix)}</p>
-                  </div>
-                </div>
-
-                {/* Pix Net */}
-                <div className="flex items-start gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4">
+                {/* Pixnet Recebido */}
+                <Link href="/vendas/nova?forma=pixnet_recebido"
+                  className="flex items-start gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 hover:bg-teal-100 hover:border-teal-400 transition-colors group"
+                >
                   <QrCode className="h-5 w-5 shrink-0 text-teal-700 mt-0.5" />
                   <div className="min-w-0">
-                    <p className="text-xs text-teal-600 font-medium">Pix Net</p>
-                    <p className="text-sm font-semibold text-teal-900">{formatarMoeda(breakdown.pixnet)}</p>
-                    {breakdown.pixnetLiquido !== breakdown.pixnet && (
-                      <p className="text-[10px] text-teal-500 mt-0.5">entra: {formatarMoeda(breakdown.pixnetLiquido)}</p>
-                    )}
+                    <p className="text-xs text-teal-600 font-medium">Pixnet Recebido</p>
+                    <p className="text-sm font-semibold text-teal-900">{formatarMoeda(breakdown.pixnetRecebido)}</p>
                   </div>
-                </div>
+                </Link>
 
-                {/* Marcado */}
-                <div className="flex items-start gap-3 rounded-xl border border-border bg-accent p-4">
+                {/* Pix */}
+                <Link href="/vendas/nova?forma=pix"
+                  className="flex items-start gap-3 rounded-xl border border-border bg-accent p-4 hover:bg-accent/70 hover:border-violet-300 transition-colors group"
+                >
+                  <QrCode className="h-5 w-5 shrink-0 text-violet-700 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-muted-foreground group-hover:text-violet-700 transition-colors">Pix</p>
+                    <p className="text-sm font-semibold text-foreground">{formatarMoeda(breakdown.pix)}</p>
+                  </div>
+                </Link>
+
+                {/* Marcado — não entra no total */}
+                <Link href="/vendas/nova?forma=marcado"
+                  className="flex items-start gap-3 rounded-xl border border-border bg-accent p-4 hover:bg-accent/70 hover:border-amber-300 transition-colors group"
+                >
                   <BookOpen className="h-5 w-5 shrink-0 text-amber-700 mt-0.5" />
                   <div>
-                    <p className="text-xs text-muted-foreground">Marcado</p>
+                    <p className="text-xs text-muted-foreground group-hover:text-amber-700 transition-colors">Marcado</p>
                     <p className="text-sm font-semibold text-foreground">{formatarMoeda(breakdown.marcado)}</p>
-                  </div>
-                </div>
+                    <p className="text-[10px] text-amber-600 mt-0.5">não entra no total</p>
+  </div>
+                </Link>
               </div>
 
-              {/* Subtotal recebidos */}
+              {/* Total recebido */}
               <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 px-5 py-3">
                 <p className="text-sm font-medium text-muted-foreground">Total recebido hoje</p>
                 <p className="text-base font-bold text-foreground">
-                  {formatarMoeda(breakdown.dinheiro + breakdown.getnetLiquido + breakdown.redeLiquido + breakdown.pix + breakdown.pixnetLiquido)}
+                  {formatarMoeda(breakdown.dinheiro + breakdown.getnetRecebido + breakdown.redeRecebido + breakdown.pixnetRecebido + breakdown.pix)}
                 </p>
               </div>
             </>

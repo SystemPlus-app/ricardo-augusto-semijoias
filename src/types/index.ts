@@ -1,11 +1,20 @@
 import { Timestamp } from 'firebase/firestore'
 
-export type FormaPagamentoTipo = 'dinheiro' | 'getnet' | 'rede' | 'pix' | 'pixnet' | 'marcado'
+export type FormaPagamentoTipo =
+  | 'dinheiro'
+  | 'getnet'           // bruto cobrado do cliente — apenas controle, não entra no total do dia
+  | 'rede'             // bruto cobrado do cliente — apenas controle, não entra no total do dia
+  | 'pixnet'           // bruto cobrado do cliente — apenas controle, não entra no total do dia
+  | 'getnet_recebido'  // valor líquido creditado pela Getnet — entra no total do dia
+  | 'rede_recebido'    // valor líquido creditado pela Rede — entra no total do dia
+  | 'pixnet_recebido'  // valor líquido creditado pelo Pixnet — entra no total do dia
+  | 'pix'
+  | 'marcado'          // fiado — não entra no total do dia
 
 export interface FormaPagamento {
   tipo: FormaPagamentoTipo
   valor: number
-  valorLiquido?: number // valor que efetivamente entra na conta após taxas da maquininha
+  valorLiquido?: number // legado: usado em registros antigos de getnet/rede/pixnet
 }
 
 export interface Cliente {

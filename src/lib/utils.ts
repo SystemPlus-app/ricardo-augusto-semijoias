@@ -33,9 +33,12 @@ export function labelFormaPagamento(tipo: string): string {
     dinheiro: 'Dinheiro',
     getnet: 'Getnet',
     rede: 'Rede',
+    pixnet: 'Pixnet',
+    getnet_recebido: 'Getnet Recebido',
+    rede_recebido: 'Rede Recebido',
+    pixnet_recebido: 'Pixnet Recebido',
     cartao: 'Cartão',  // legado
     pix: 'Pix',
-    pixnet: 'Pix Net',
     marcado: 'Marcar',
   }
   return labels[tipo] ?? tipo
@@ -45,8 +48,24 @@ export function isMaquininha(tipo: string): boolean {
   return tipo === 'getnet' || tipo === 'rede'
 }
 
-// Formas que têm taxa (valorLiquido diferente do valor bruto)
+// Formas que têm taxa (valorLiquido diferente do valor bruto) — legado
 export function temTaxa(tipo: string): boolean {
+  return tipo === 'getnet' || tipo === 'rede' || tipo === 'pixnet'
+}
+
+// Formas que contam no total do dia (caixa recebido)
+export function contaNoTotalDia(tipo: string): boolean {
+  return (
+    tipo === 'dinheiro' ||
+    tipo === 'getnet_recebido' ||
+    tipo === 'rede_recebido' ||
+    tipo === 'pixnet_recebido' ||
+    tipo === 'pix'
+  )
+}
+
+// Formas apenas de controle — não contam no total do dia nem na validação da venda
+export function apenasControle(tipo: string): boolean {
   return tipo === 'getnet' || tipo === 'rede' || tipo === 'pixnet'
 }
 

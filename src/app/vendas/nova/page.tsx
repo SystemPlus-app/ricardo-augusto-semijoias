@@ -1,70 +1,75 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useState, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Loader2, AlertCircle, Info, Plus, Trash2, Calendar } from 'lucide-react'
+import { ArrowLeft, Loader2, AlertCircle, Plus, Trash2, Calendar, Info } from 'lucide-react'
+
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Separator } from '@/components/ui/separator'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { buscarClientes } from '@/lib/services/clientes'
 import { criarVenda } from '@/lib/services/vendas'
-import { buscarVendedoras } from '@/lib/services/vendedoras'
-import { formatarMoeda, labelFormaPagamento, temTaxa, isMaquininha } from '@/lib/utils'
-import type { Cliente, Vendedora, FormaPagamentoTipo, VendaInput, ParcelaFiadoInput } from '@/types'
+import { formatarMoeda, labelFormaPagamento, apenasControle } from '@/lib/utils'
+import type { Cliente, FormaPagamentoTipo, VendaInput, ParcelaFiadoInput } from '@/types'
 
-const FORMAS_PAGAMENTO: FormaPagamentoTipo[] = ['dinheiro', 'getnet', 'rede', 'pix', 'pixnet', 'marcado']
+// Formas que contam na validação (o que a empresa recebeu / o que o cliente deve)
+const FORMAS_PRINCIPAIS: FormaPagamentoTipo[] = [
+  'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'pix', 'marcado',
+]
+
+// Formas de controle — registram o bruto cobrado do cliente, não afetam total da venda
+const FORMAS_CONTROLE: FormaPagamentoTipo[] = ['getnet', 'rede', 'pixnet']
+
+const TODAS_FORMAS: FormaPagamentoTipo[] = [...FORMAS_PRINCIPAIS, ...FORMAS_CONTROLE]
+
+const EMPTY_VALORES: Record<FormaPagamentoTipo, string> = {
+  dinheiro: '', getnet: '', rede: '', pix: '', pixnet: '', marcado: '',
+  getnet_recebido: '', rede_recebido: '', pixnet_recebido: '',
+}
 
 const COR_FORMA: Record<FormaPagamentoTipo, string> = {
   dinheiro: 'border-gray-400 bg-gray-50 text-gray-800',
-  getnet: 'border-blue-400 bg-blue-50 text-blue-800',
-  rede: 'border-purple-400 bg-purple-50 text-purple-800',
+  getnet_recebido: 'border-blue-400 bg-blue-50 text-blue-800',
+  rede_recebido: 'border-purple-400 bg-purple-50 text-purple-800',
+  pixnet_recebido: 'border-teal-400 bg-teal-50 text-teal-800',
   pix: 'border-green-400 bg-green-50 text-green-800',
-  pixnet: 'border-teal-400 bg-teal-50 text-teal-800',
   marcado: 'border-orange-400 bg-orange-50 text-orange-800',
+  getnet: 'border-blue-300 bg-white text-blue-600',
+  rede: 'border-purple-300 bg-white text-purple-600',
+  pixnet: 'border-teal-300 bg-white text-teal-600',
 }
 
 const COR_FORMA_ATIVA: Record<FormaPagamentoTipo, string> = {
   dinheiro: 'border-gray-600 bg-gray-200 text-gray-900 ring-2 ring-gray-400',
-  getnet: 'border-blue-600 bg-blue-200 text-blue-900 ring-2 ring-blue-400',
-  rede: 'border-purple-600 bg-purple-200 text-purple-900 ring-2 ring-purple-400',
+  getnet_recebido: 'border-blue-600 bg-blue-200 text-blue-900 ring-2 ring-blue-400',
+  rede_recebido: 'border-purple-600 bg-purple-200 text-purple-900 ring-2 ring-purple-400',
+  pixnet_recebido: 'border-teal-600 bg-teal-200 text-teal-900 ring-2 ring-teal-400',
   pix: 'border-green-600 bg-green-200 text-green-900 ring-2 ring-green-400',
-  pixnet: 'border-teal-600 bg-teal-200 text-teal-900 ring-2 ring-teal-400',
   marcado: 'border-orange-600 bg-orange-200 text-orange-900 ring-2 ring-orange-400',
+  getnet: 'border-blue-500 bg-blue-100 text-blue-800 ring-2 ring-blue-300',
+  rede: 'border-purple-500 bg-purple-100 text-purple-800 ring-2 ring-purple-300',
+  pixnet: 'border-teal-500 bg-teal-100 text-teal-800 ring-2 ring-teal-300',
 }
 
-export default function NovaVendaPage() {
+function NovaVendaInner() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [carregandoClientes, setCarregandoClientes] = useState(true)
-  const [vendedoras, setVendedoras] = useState<Vendedora[]>([])
 
   const [clienteId, setClienteId] = useState<string>('')
-  const [vendedor, setVendedor] = useState('')
   const [descricao, setDescricao] = useState('')
   const [subtotalStr, setSubtotalStr] = useState('')
   const [descontoStr, setDescontoStr] = useState('')
 
   const [formasSelecionadas, setFormasSelecionadas] = useState<Set<FormaPagamentoTipo>>(new Set())
-  const [valoresPagamento, setValoresPagamento] = useState<Record<FormaPagamentoTipo, string>>({
-    dinheiro: '', getnet: '', rede: '', pix: '', pixnet: '', marcado: '',
-  })
-  // Valores líquidos (o que entra na conta) — para maquininhas e pixnet
-  const [valoresLiquidos, setValoresLiquidos] = useState<Record<FormaPagamentoTipo, string>>({
-    dinheiro: '', getnet: '', rede: '', pix: '', pixnet: '', marcado: '',
-  })
+  const [valoresPagamento, setValoresPagamento] = useState<Record<FormaPagamentoTipo, string>>(EMPTY_VALORES)
 
   const [erros, setErros] = useState<Record<string, string>>({})
   const [salvando, setSalvando] = useState(false)
@@ -80,16 +85,24 @@ export default function NovaVendaPage() {
       .then(setClientes)
       .catch(() => toast.error('Erro ao carregar clientes'))
       .finally(() => setCarregandoClientes(false))
-    buscarVendedoras().then(setVendedoras).catch(() => {})
   }, [])
+
+  // Pré-selecionar forma de pagamento via query param (atalho do painel)
+  useEffect(() => {
+    const forma = searchParams.get('forma') as FormaPagamentoTipo | null
+    if (forma && TODAS_FORMAS.includes(forma)) {
+      setFormasSelecionadas(new Set([forma]))
+    }
+  }, [searchParams])
 
   const subtotal = parseFloat(subtotalStr.replace(',', '.')) || 0
   const desconto = parseFloat(descontoStr.replace(',', '.')) || 0
   const total = Math.max(0, subtotal - desconto)
 
-  const totalPago = Array.from(formasSelecionadas).reduce((sum, tipo) => {
-    return sum + (parseFloat(valoresPagamento[tipo].replace(',', '.')) || 0)
-  }, 0)
+  // Apenas formas principais validam o total (controle não afeta)
+  const totalPago = FORMAS_PRINCIPAIS
+    .filter(t => formasSelecionadas.has(t))
+    .reduce((sum, tipo) => sum + (parseFloat(valoresPagamento[tipo].replace(',', '.')) || 0), 0)
 
   const restante = total - totalPago
   const temMarcado = formasSelecionadas.has('marcado')
@@ -114,38 +127,20 @@ export default function NovaVendaPage() {
     setParcelas(prev => prev.map((p, i) => i === idx ? { ...p, [campo]: val } : p))
   }
 
-  // Resumo financeiro: total bruto de maquininhas vs líquido
-  const totalMaquininhas = Array.from(formasSelecionadas)
-    .filter(temTaxa)
-    .reduce((s, t) => s + (parseFloat(valoresPagamento[t].replace(',', '.')) || 0), 0)
-
-  const totalLiquidoMaquininhas = Array.from(formasSelecionadas)
-    .filter(temTaxa)
-    .reduce((s, t) => {
-      const liq = parseFloat(valoresLiquidos[t].replace(',', '.'))
-      return s + (isNaN(liq) ? parseFloat(valoresPagamento[t].replace(',', '.')) || 0 : liq)
-    }, 0)
-
-  const totalDinheiroPix = Array.from(formasSelecionadas)
-    .filter(t => t === 'dinheiro' || t === 'pix')
-    .reduce((s, t) => s + (parseFloat(valoresPagamento[t].replace(',', '.')) || 0), 0)
-
-  const totalQueEntraNaConta = totalDinheiroPix + totalLiquidoMaquininhas
-  const taxasTotais = totalMaquininhas - totalLiquidoMaquininhas
-
   function toggleForma(tipo: FormaPagamentoTipo) {
     setFormasSelecionadas((prev) => {
       const novo = new Set(prev)
       if (novo.has(tipo)) {
         novo.delete(tipo)
         setValoresPagamento((v) => ({ ...v, [tipo]: '' }))
-        setValoresLiquidos((v) => ({ ...v, [tipo]: '' }))
       } else {
         novo.add(tipo)
-        if (novo.size === 1) {
+        // Auto-preenche o valor se for a única forma principal selecionada e total > 0
+        const principaisSelecionadas = FORMAS_PRINCIPAIS.filter(f => novo.has(f))
+        if (FORMAS_PRINCIPAIS.includes(tipo) && principaisSelecionadas.length === 1 && total > 0) {
           setValoresPagamento((v) => ({
             ...v,
-            [tipo]: total > 0 ? total.toFixed(2).replace('.', ',') : '',
+            [tipo]: total.toFixed(2).replace('.', ','),
           }))
         }
       }
@@ -156,12 +151,14 @@ export default function NovaVendaPage() {
 
   function validar(): boolean {
     const novosErros: Record<string, string> = {}
-    if (!vendedor.trim()) novosErros.vendedor = 'Informe o nome do vendedor'
     if (!subtotalStr || subtotal <= 0) novosErros.subtotal = 'Informe um valor de subtotal maior que zero'
     if (desconto < 0) novosErros.desconto = 'Desconto não pode ser negativo'
     if (desconto > subtotal) novosErros.desconto = 'Desconto não pode ser maior que o subtotal'
-    if (formasSelecionadas.size === 0) novosErros.pagamentos = 'Selecione pelo menos uma forma de pagamento'
-    if (formasSelecionadas.size > 0 && Math.abs(restante) > 0.01) {
+
+    const temAlgumaPrincipal = FORMAS_PRINCIPAIS.some(f => formasSelecionadas.has(f))
+    if (!temAlgumaPrincipal) {
+      novosErros.pagamentos = 'Selecione pelo menos uma forma de pagamento'
+    } else if (Math.abs(restante) > 0.01) {
       novosErros.pagamentos = restante > 0
         ? `Falta alocar ${formatarMoeda(restante)} nas formas de pagamento`
         : `Excesso de ${formatarMoeda(Math.abs(restante))} nas formas de pagamento`
@@ -176,19 +173,17 @@ export default function NovaVendaPage() {
     if (!validar()) return
     setSalvando(true)
     try {
-      const formasPagamento = Array.from(formasSelecionadas).map((tipo) => {
-        const valor = parseFloat(valoresPagamento[tipo].replace(',', '.')) || 0
-        const liqStr = valoresLiquidos[tipo]
-        const valorLiquido = temTaxa(tipo) && liqStr
-          ? parseFloat(liqStr.replace(',', '.')) || undefined
-          : undefined
-        return { tipo, valor, ...(valorLiquido !== undefined ? { valorLiquido } : {}) }
-      })
+      const formasPagamento = Array.from(formasSelecionadas)
+        .map((tipo) => {
+          const valor = parseFloat(valoresPagamento[tipo].replace(',', '.')) || 0
+          return { tipo, valor }
+        })
+        .filter(fp => fp.valor > 0 || apenasControle(fp.tipo)) // mantém controle mesmo sem valor
 
       const dados: VendaInput = {
         clienteId: clienteId || undefined,
         clienteNome: clienteSelecionado?.nome,
-        vendedor: vendedor.trim(),
+        vendedor: '',
         descricao: descricao.trim(),
         subtotal,
         desconto,
@@ -223,7 +218,7 @@ export default function NovaVendaPage() {
         </Link>
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Nova Venda</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Registre uma nova venda da loja</p>
+          <p className="text-sm text-gray-500 mt-0.5">Registre o total do dia ou uma venda avulsa</p>
         </div>
       </div>
 
@@ -272,43 +267,6 @@ export default function NovaVendaPage() {
                 </p>
               </div>
             )}
-          </CardContent>
-        </Card>
-
-        {/* Vendedor */}
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Vendedora</CardTitle></CardHeader>
-          <CardContent>
-            <div className="space-y-1.5">
-              <Label>Vendedora <span className="text-red-500">*</span></Label>
-              {vendedoras.length > 0 ? (
-                <Select
-                  value={vendedor}
-                  onValueChange={(val) => {
-                    setVendedor(val ?? '')
-                    setErros((err) => { const n = { ...err }; delete n.vendedor; return n })
-                  }}
-                >
-                  <SelectTrigger className="w-full h-10" aria-invalid={!!erros.vendedor}>
-                    <SelectValue placeholder="Selecione a vendedora..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {vendedoras.filter((v) => v.ativo).map((v) => (
-                      <SelectItem key={v.id} value={v.nome}>{v.nome}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <Input
-                  value={vendedor}
-                  onChange={(e) => { setVendedor(e.target.value); setErros((err) => { const n = { ...err }; delete n.vendedor; return n }) }}
-                  placeholder="Ex: Maria, João..."
-                  className="h-10"
-                  aria-invalid={!!erros.vendedor}
-                />
-              )}
-              {erros.vendedor && <p className="text-sm text-red-600 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" />{erros.vendedor}</p>}
-            </div>
           </CardContent>
         </Card>
 
@@ -365,7 +323,7 @@ export default function NovaVendaPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Formas de Pagamento <span className="text-red-500">*</span></CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-5">
             {temMarcado && !clienteId && (
               <div className="flex items-start gap-2 rounded-lg bg-red-50 border border-red-200 px-3 py-2">
                 <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />
@@ -373,63 +331,70 @@ export default function NovaVendaPage() {
               </div>
             )}
 
-            {/* Botões de seleção */}
-            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-              {FORMAS_PAGAMENTO.map((tipo) => {
-                const ativo = formasSelecionadas.has(tipo)
-                return (
-                  <button key={tipo} type="button" onClick={() => toggleForma(tipo)}
-                    className={`rounded-lg border-2 px-2 py-3 text-xs font-semibold text-center transition-all cursor-pointer select-none ${ativo ? COR_FORMA_ATIVA[tipo] : COR_FORMA[tipo]}`}
-                  >
-                    {labelFormaPagamento(tipo)}
-                  </button>
-                )
-              })}
+            {/* Formas principais */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Recebido pela loja</p>
+              <div className="grid grid-cols-3 gap-2">
+                {FORMAS_PRINCIPAIS.map((tipo) => {
+                  const ativo = formasSelecionadas.has(tipo)
+                  return (
+                    <button key={tipo} type="button" onClick={() => toggleForma(tipo)}
+                      className={`rounded-lg border-2 px-2 py-3 text-xs font-semibold text-center transition-all cursor-pointer select-none ${ativo ? COR_FORMA_ATIVA[tipo] : COR_FORMA[tipo]}`}
+                    >
+                      {labelFormaPagamento(tipo)}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Formas de controle */}
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Controle (cobrado do cliente)</p>
+                <Info className="w-3.5 h-3.5 text-gray-400" />
+              </div>
+              <p className="text-xs text-gray-400 -mt-1">Não conta no total do caixa — serve para conferir o bruto cobrado vs. o líquido recebido</p>
+              <div className="grid grid-cols-3 gap-2">
+                {FORMAS_CONTROLE.map((tipo) => {
+                  const ativo = formasSelecionadas.has(tipo)
+                  return (
+                    <button key={tipo} type="button" onClick={() => toggleForma(tipo)}
+                      className={`rounded-lg border-2 px-2 py-3 text-xs font-semibold text-center transition-all cursor-pointer select-none ${ativo ? COR_FORMA_ATIVA[tipo] : COR_FORMA[tipo]}`}
+                    >
+                      {labelFormaPagamento(tipo)}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
 
             {/* Inputs de valor */}
             {formasSelecionadas.size > 0 && (
               <div className="space-y-3">
-                {Array.from(formasSelecionadas).map((tipo) => (
-                  <div key={tipo} className="space-y-2">
-                    <div className="flex items-center gap-3">
-                      <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap ${COR_FORMA[tipo]}`}>
-                        {labelFormaPagamento(tipo)}
-                      </span>
-                      <div className="relative flex-1">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium">R$</span>
-                        <Input type="number" inputMode="decimal" step="0.01" min="0"
-                          value={valoresPagamento[tipo]}
-                          onChange={(e) => {
-                            setValoresPagamento((v) => ({ ...v, [tipo]: e.target.value }))
+                {TODAS_FORMAS.filter(t => formasSelecionadas.has(t)).map((tipo) => (
+                  <div key={tipo} className="flex items-center gap-3">
+                    <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap ${COR_FORMA[tipo]}`}>
+                      {labelFormaPagamento(tipo)}
+                      {apenasControle(tipo) && <span className="ml-1 text-gray-400">(ref.)</span>}
+                    </span>
+                    <div className="relative flex-1">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium">R$</span>
+                      <Input type="number" inputMode="decimal" step="0.01" min="0"
+                        value={valoresPagamento[tipo]}
+                        onChange={(e) => {
+                          setValoresPagamento((v) => ({ ...v, [tipo]: e.target.value }))
+                          if (!apenasControle(tipo)) {
                             setErros((err) => { const n = { ...err }; delete n.pagamentos; return n })
-                          }}
-                          placeholder="0,00" className="h-10 pl-9"
-                        />
-                      </div>
+                          }
+                        }}
+                        placeholder="0,00" className="h-10 pl-9"
+                      />
                     </div>
-
-                    {/* Campo valor líquido — só para Getnet e Rede */}
-                    {temTaxa(tipo) && (
-                      <div className="flex items-center gap-3 ml-2">
-                        <span className="text-xs text-gray-400 whitespace-nowrap flex items-center gap-1 min-w-[120px]">
-                          <Info className="w-3 h-3" />
-                          Entra na conta:
-                        </span>
-                        <div className="relative flex-1">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm font-medium">R$</span>
-                          <Input type="number" inputMode="decimal" step="0.01" min="0"
-                            value={valoresLiquidos[tipo]}
-                            onChange={(e) => setValoresLiquidos((v) => ({ ...v, [tipo]: e.target.value }))}
-                            placeholder="Após taxas (opcional)" className="h-9 pl-9 text-sm bg-gray-50"
-                          />
-                        </div>
-                      </div>
-                    )}
                   </div>
                 ))}
 
-                {/* Indicador de restante */}
+                {/* Indicador de restante (apenas formas principais) */}
                 <div className={`rounded-lg px-4 py-2.5 text-sm font-medium flex items-center justify-between ${
                   Math.abs(restante) <= 0.01
                     ? 'bg-green-50 text-green-800 border border-green-200'
@@ -522,7 +487,6 @@ export default function NovaVendaPage() {
                   <Plus className="w-4 h-4" />
                   Adicionar parcela
                 </button>
-                {/* Indicador do total alocado */}
                 <div className={`rounded-lg px-4 py-2.5 text-sm font-medium flex items-center justify-between ${
                   Math.abs(diferencaParcelas) <= 0.01
                     ? 'bg-green-50 text-green-800 border border-green-200'
@@ -547,65 +511,6 @@ export default function NovaVendaPage() {
           </Card>
         )}
 
-        {/* Resumo financeiro — só aparece se tiver maquininha com valor líquido */}
-        {formasSelecionadas.size > 0 && Array.from(formasSelecionadas).some(temTaxa) && (
-          <Card className="border-blue-100 bg-blue-50/50">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base text-blue-900">Resumo — O que entra na conta</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              {Array.from(formasSelecionadas).map((tipo) => {
-                const bruto = parseFloat(valoresPagamento[tipo].replace(',', '.')) || 0
-                if (bruto === 0) return null
-                if (!temTaxa(tipo)) {
-                  return (
-                    <div key={tipo} className="flex justify-between text-gray-700">
-                      <span>{labelFormaPagamento(tipo)}</span>
-                      <span className="font-medium">{formatarMoeda(bruto)}</span>
-                    </div>
-                  )
-                }
-                const liqStr = valoresLiquidos[tipo]
-                const liquido = liqStr ? parseFloat(liqStr.replace(',', '.')) || bruto : bruto
-                const taxa = bruto - liquido
-                return (
-                  <div key={tipo}>
-                    <div className="flex justify-between text-gray-700">
-                      <span>{labelFormaPagamento(tipo)} (cobrado)</span>
-                      <span>{formatarMoeda(bruto)}</span>
-                    </div>
-                    {taxa > 0 && (
-                      <div className="flex justify-between text-red-600 text-xs ml-3">
-                        <span>Taxa maquininha</span>
-                        <span>- {formatarMoeda(taxa)}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between text-blue-700 font-medium ml-3">
-                      <span>Entra na conta</span>
-                      <span>{formatarMoeda(liquido)}</span>
-                    </div>
-                  </div>
-                )
-              })}
-              <Separator />
-              <div className="flex justify-between font-semibold text-gray-900 pt-1">
-                <span>Total da venda</span>
-                <span>{formatarMoeda(total)}</span>
-              </div>
-              {taxasTotais > 0 && (
-                <div className="flex justify-between text-red-600 text-xs">
-                  <span>Total de taxas</span>
-                  <span>- {formatarMoeda(taxasTotais)}</span>
-                </div>
-              )}
-              <div className="flex justify-between font-bold text-blue-800 text-base">
-                <span>Total que entra na conta</span>
-                <span>{formatarMoeda(totalQueEntraNaConta)}</span>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
         {/* Ações */}
         <div className="flex gap-3 justify-end pb-6">
           <Link href="/vendas" className={buttonVariants({ variant: 'outline' })}>Cancelar</Link>
@@ -616,5 +521,13 @@ export default function NovaVendaPage() {
         </div>
       </form>
     </div>
+  )
+}
+
+export default function NovaVendaPage() {
+  return (
+    <Suspense fallback={<div className="max-w-2xl mx-auto py-10 text-center text-gray-400">Carregando...</div>}>
+      <NovaVendaInner />
+    </Suspense>
   )
 }
