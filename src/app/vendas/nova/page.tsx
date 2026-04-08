@@ -188,7 +188,7 @@ function NovaVendaInner() {
 
       await criarVenda(dados, parcelasValidas.length > 0 ? parcelasValidas : undefined, dataTimestamp)
       toast.success('Venda registrada com sucesso!')
-      router.push('/vendas')
+      router.push(`/vendas?data=${dataVenda}`)
     } catch (erro) {
       console.error('Erro ao registrar venda:', erro)
       toast.error('Erro ao registrar venda. Tente novamente.')

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Wrench, Plus } from 'lucide-react'
+import { Wrench, Plus, Search } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { buttonVariants } from '@/components/ui/button'
 import { escutarOS } from '@/lib/services/os'
@@ -49,6 +49,7 @@ export default function ConsertosPage() {
   const [ordens, setOrdens] = useState<OrdemServico[]>([])
   const [carregando, setCarregando] = useState(true)
   const [filtro, setFiltro] = useState<FiltroStatus>('abertas')
+  const [busca, setBusca] = useState('')
 
   useEffect(() => {
     const cancelar = escutarOS((novasOrdens) => {
@@ -62,11 +63,16 @@ export default function ConsertosPage() {
   const valorEmAberto = abertas.reduce((sum, o) => sum + o.saldoRestante, 0)
 
   const ordensFiltradas = ordens.filter(o => {
-    if (filtro === 'abertas') return o.status === 'recebida'
-    if (filtro === 'fabricacao') return o.status === 'em_andamento'
-    if (filtro === 'prontas') return o.status === 'pronta'
-    if (filtro === 'entregues') return o.status === 'entregue'
-    return o.status !== 'cancelada'
+    if (filtro === 'abertas' && o.status !== 'recebida') return false
+    if (filtro === 'fabricacao' && o.status !== 'em_andamento') return false
+    if (filtro === 'prontas' && o.status !== 'pronta') return false
+    if (filtro === 'entregues' && o.status !== 'entregue') return false
+    if (filtro === 'todas' && o.status === 'cancelada') return false
+    if (busca.trim()) {
+      const termo = busca.trim().toLowerCase()
+      return o.clienteNome.toLowerCase().includes(termo)
+    }
+    return true
   })
 
   const contadores: Record<FiltroStatus, number> = {
@@ -117,6 +123,18 @@ export default function ConsertosPage() {
             </p>
           </CardContent>
         </Card>
+      </div>
+
+      {/* Busca */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+        <input
+          type="text"
+          value={busca}
+          onChange={e => setBusca(e.target.value)}
+          placeholder="Buscar por nome do cliente..."
+          className="w-full pl-9 pr-4 py-2 rounded-lg border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+        />
       </div>
 
       {/* Filtros */}

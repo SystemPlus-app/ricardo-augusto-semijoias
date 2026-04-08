@@ -25,7 +25,7 @@ export async function criarComissaoManual(dados: ComissaoManualInput): Promise<s
 
 export async function atualizarComissaoManual(
   id: string,
-  dados: { descricao?: string; valor?: number; taxaComissao?: number }
+  dados: { descricao?: string; valor?: number; taxaComissao?: number; dia?: number }
 ): Promise<void> {
   await updateDoc(doc(db, 'comissoes_manuais', id), dados)
 }

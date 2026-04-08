@@ -48,12 +48,14 @@ export default function ComissoesPage() {
   const [manuais, setManuais] = useState<ComissaoManual[]>([])
   const [mesSelecionado, setMesSelecionado] = useState(new Date().getMonth() + 1)
   const [anoSelecionado, setAnoSelecionado] = useState(anoAtual)
+  const [diaFiltro, setDiaFiltro] = useState(0) // 0 = todos
 
   // Form nova entrada
   const [novaVendedora, setNovaVendedora] = useState('')
   const [novaDesc, setNovaDesc] = useState('')
   const [novoValor, setNovoValor] = useState('')
   const [novaTaxa, setNovaTaxa] = useState('3')
+  const [novoDia, setNovoDia] = useState(new Date().getDate())
   const [adicionando, setAdicionando] = useState(false)
   const [erroForm, setErroForm] = useState('')
 
@@ -62,6 +64,7 @@ export default function ComissoesPage() {
   const [editDesc, setEditDesc] = useState('')
   const [editValor, setEditValor] = useState('')
   const [editTaxa, setEditTaxa] = useState('')
+  const [editDia, setEditDia] = useState<number | undefined>(undefined)
   const [salvando, setSalvando] = useState(false)
 
   // Exclusão
@@ -69,6 +72,10 @@ export default function ComissoesPage() {
 
   const anoMes = `${anoSelecionado}-${String(mesSelecionado).padStart(2, '0')}`
   const nomeMes = MESES.find((m) => m.valor === mesSelecionado)?.label ?? ''
+
+  // Número de dias no mês selecionado
+  const diasNoMes = new Date(anoSelecionado, mesSelecionado, 0).getDate()
+  const DIAS = Array.from({ length: diasNoMes }, (_, i) => i + 1)
 
   useEffect(() => {
     buscarVendedoras().then(setVendedoras)
@@ -82,8 +89,13 @@ export default function ComissoesPage() {
     new Set(vendedoras.filter((v) => v.ativo).map((v) => v.nome))
   ).sort()
 
+  // ── Filtragem por dia ─────────────────────────────────────────────────────
+  const manuaisFiltrados = diaFiltro > 0
+    ? manuais.filter(m => m.dia === diaFiltro)
+    : manuais
+
   // ── Resumo por vendedora ──────────────────────────────────────────────────
-  const resumo = manuais.reduce(
+  const resumo = manuaisFiltrados.reduce(
     (acc, m) => {
       if (!acc[m.vendedor]) acc[m.vendedor] = { totalVendas: 0, totalComissao: 0 }
       acc[m.vendedor].totalVendas += m.valor
@@ -107,7 +119,7 @@ export default function ComissoesPage() {
     if (isNaN(taxa) || taxa < 0 || taxa > 100) { setErroForm('Taxa entre 0 e 100'); return }
     setAdicionando(true)
     try {
-      await criarComissaoManual({ vendedor: novaVendedora, descricao: novaDesc.trim(), valor, taxaComissao: taxa / 100, anoMes })
+      await criarComissaoManual({ vendedor: novaVendedora, descricao: novaDesc.trim(), valor, taxaComissao: taxa / 100, anoMes, dia: novoDia })
       toast.success('Entrada adicionada!')
       setNovaVendedora(''); setNovaDesc(''); setNovoValor(''); setNovaTaxa('3'); setErroForm('')
     } catch {
@@ -122,6 +134,7 @@ export default function ComissoesPage() {
     setEditDesc(m.descricao)
     setEditValor(String(m.valor))
     setEditTaxa(m.taxaComissao !== undefined ? String((m.taxaComissao * 100).toFixed(1)) : '3')
+    setEditDia(m.dia)
   }
 
   async function handleSalvarEdicao(id: string) {
@@ -130,7 +143,7 @@ export default function ComissoesPage() {
     if (!editDesc.trim() || isNaN(valor) || valor <= 0 || isNaN(taxa)) return
     setSalvando(true)
     try {
-      await atualizarComissaoManual(id, { descricao: editDesc.trim(), valor, taxaComissao: taxa / 100 })
+      await atualizarComissaoManual(id, { descricao: editDesc.trim(), valor, taxaComissao: taxa / 100, dia: editDia })
       toast.success('Entrada atualizada!')
       setEditandoId(null)
     } catch {
@@ -171,7 +184,7 @@ export default function ComissoesPage() {
         <CardContent className="pt-4">
           <div className="flex gap-3 flex-wrap">
             <div className="w-44">
-              <Select value={String(mesSelecionado)} onValueChange={(v) => setMesSelecionado(Number(v))}>
+              <Select value={String(mesSelecionado)} onValueChange={(v) => { setMesSelecionado(Number(v)); setDiaFiltro(0) }}>
                 <SelectTrigger><SelectValue placeholder="Mês" /></SelectTrigger>
                 <SelectContent>
                   {MESES.map((m) => <SelectItem key={m.valor} value={String(m.valor)}>{m.label}</SelectItem>)}
@@ -179,10 +192,19 @@ export default function ComissoesPage() {
               </Select>
             </div>
             <div className="w-28">
-              <Select value={String(anoSelecionado)} onValueChange={(v) => setAnoSelecionado(Number(v))}>
+              <Select value={String(anoSelecionado)} onValueChange={(v) => { setAnoSelecionado(Number(v)); setDiaFiltro(0) }}>
                 <SelectTrigger><SelectValue placeholder="Ano" /></SelectTrigger>
                 <SelectContent>
                   {ANOS.map((a) => <SelectItem key={a} value={String(a)}>{a}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="w-36">
+              <Select value={String(diaFiltro)} onValueChange={(v) => setDiaFiltro(Number(v))}>
+                <SelectTrigger><SelectValue placeholder="Dia" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0">Todos os dias</SelectItem>
+                  {DIAS.map((d) => <SelectItem key={d} value={String(d)}>Dia {d}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -198,6 +220,15 @@ export default function ComissoesPage() {
         <CardContent className="space-y-4">
           {/* Formulário nova entrada */}
           <form onSubmit={handleAdicionar} className="flex gap-3 flex-wrap items-end">
+            <div className="space-y-1.5 w-24">
+              <Label>Dia</Label>
+              <Select value={String(novoDia)} onValueChange={(v) => setNovoDia(Number(v))}>
+                <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {DIAS.map((d) => <SelectItem key={d} value={String(d)}>{d}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-1.5 w-40">
               <Label>Vendedora</Label>
               <Select value={novaVendedora} onValueChange={(v) => { setNovaVendedora(v ?? ''); setErroForm('') }}>
@@ -245,15 +276,16 @@ export default function ComissoesPage() {
           )}
 
           {/* Lista de entradas */}
-          {manuais.length === 0 ? (
+          {manuaisFiltrados.length === 0 ? (
             <div className="text-center py-10 text-gray-400">
               <TrendingUp className="w-10 h-10 mx-auto mb-3 opacity-20" />
-              <p className="text-sm">Nenhuma entrada em {nomeMes} {anoSelecionado}.</p>
+              <p className="text-sm">Nenhuma entrada em {nomeMes} {anoSelecionado}{diaFiltro > 0 ? ` — dia ${diaFiltro}` : ''}.</p>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>Dia</TableHead>
                   <TableHead>Vendedora</TableHead>
                   <TableHead>Descrição</TableHead>
                   <TableHead className="text-right">Valor Venda</TableHead>
@@ -263,12 +295,23 @@ export default function ComissoesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {manuais.map((m) => {
+                {manuaisFiltrados.map((m) => {
                   const editando = editandoId === m.id
                   const taxa = m.taxaComissao ?? 0.03
                   const comissao = comissaoCalculada(m)
                   return (
                     <TableRow key={m.id} className={editando ? 'bg-blue-50/50' : undefined}>
+                      <TableCell className="w-16">
+                        {editando
+                          ? <Select value={editDia !== undefined ? String(editDia) : '0'} onValueChange={v => setEditDia(Number(v) || undefined)}>
+                              <SelectTrigger className="h-8 w-16 text-xs"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="0">—</SelectItem>
+                                {DIAS.map(d => <SelectItem key={d} value={String(d)}>{d}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                          : <span className="text-gray-400 text-sm">{m.dia ?? '—'}</span>}
+                      </TableCell>
                       <TableCell className="font-medium">{m.vendedor}</TableCell>
                       <TableCell>
                         {editando
@@ -326,11 +369,11 @@ export default function ComissoesPage() {
               </TableBody>
               <tfoot>
                 <TableRow className="bg-gray-50 border-t-2 font-bold">
-                  <TableCell colSpan={2} className="font-bold">Total</TableCell>
-                  <TableCell className="text-right font-bold">{formatarMoeda(manuais.reduce((s, m) => s + m.valor, 0))}</TableCell>
+                  <TableCell colSpan={3} className="font-bold">Total</TableCell>
+                  <TableCell className="text-right font-bold">{formatarMoeda(manuaisFiltrados.reduce((s, m) => s + m.valor, 0))}</TableCell>
                   <TableCell />
                   <TableCell className="text-right font-bold text-green-700">
-                    {formatarMoeda(manuais.reduce((s, m) => s + comissaoCalculada(m), 0))}
+                    {formatarMoeda(manuaisFiltrados.reduce((s, m) => s + comissaoCalculada(m), 0))}
                   </TableCell>
                   <TableCell />
                 </TableRow>

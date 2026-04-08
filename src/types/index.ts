@@ -127,6 +127,8 @@ export interface OrdemServico {
   deposito: number           // valor pago na entrada
   saldoRestante: number      // valorTotal - deposito - pagamentosAdicionais
   status: StatusOS
+  cortesia?: boolean         // conserto cortesia (sem cobrança)
+  garantia?: boolean         // conserto em garantia (sem cobrança)
   observacoes?: string
   motivoCancelamento?: string
   formaPagamentoEntrada?: FormaPagamentoTipo
@@ -212,6 +214,7 @@ export interface ComissaoManual {
   taxaComissao?: number   // decimal, e.g. 0.03 = 3%. Se ausente, valor já é a comissão (legado)
   descricao: string
   anoMes: string  // "2025-01"
+  dia?: number    // dia do mês (1-31), opcional
   criadoEm: Timestamp
 }
 

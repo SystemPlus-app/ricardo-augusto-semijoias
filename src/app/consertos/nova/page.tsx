@@ -38,6 +38,8 @@ export default function NovaOSPage() {
   const [formaPagamentoEntrada, setFormaPagamentoEntrada] = useState<FormaPagamentoTipo | ''>('')
   const [observacoes, setObservacoes] = useState('')
   const [prazo, setPrazo] = useState('')
+  const [cortesia, setCortesia] = useState(false)
+  const [garantia, setGarantia] = useState(false)
 
   const [erros, setErros] = useState<Record<string, string>>({})
   const [salvando, setSalvando] = useState(false)
@@ -68,7 +70,7 @@ export default function NovaOSPage() {
     if (!descricao.trim()) {
       novosErros.descricao = 'Informe a descrição do item/conserto'
     }
-    if (!valorTotalStr || valorTotal <= 0) {
+    if (!cortesia && !garantia && (!valorTotalStr || valorTotal <= 0)) {
       novosErros.valorTotal = 'Informe um valor total maior que zero'
     }
     if (deposito < 0) {
@@ -95,10 +97,12 @@ export default function NovaOSPage() {
         clienteId,
         clienteNome: clienteSelecionado?.nome ?? '',
         descricao: descricao.trim(),
-        valorTotal,
-        deposito,
+        valorTotal: cortesia || garantia ? 0 : valorTotal,
+        deposito: cortesia || garantia ? 0 : deposito,
+        cortesia: cortesia || undefined,
+        garantia: garantia || undefined,
         observacoes: observacoes.trim() || undefined,
-        formaPagamentoEntrada: deposito > 0 && formaPagamentoEntrada ? formaPagamentoEntrada : undefined,
+        formaPagamentoEntrada: !cortesia && !garantia && deposito > 0 && formaPagamentoEntrada ? formaPagamentoEntrada : undefined,
         prazo: prazo ? Timestamp.fromDate(new Date(prazo + 'T23:59:59')) : undefined,
       }
 
@@ -204,8 +208,50 @@ export default function NovaOSPage() {
           </CardContent>
         </Card>
 
-        {/* Valores */}
+        {/* Cortesia / Garantia */}
         <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Tipo de Atendimento</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex gap-4 flex-wrap">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={cortesia}
+                  onChange={e => {
+                    setCortesia(e.target.checked)
+                    if (e.target.checked) setGarantia(false)
+                  }}
+                  className="h-4 w-4 rounded border-gray-300 accent-rose-600"
+                />
+                <span className="text-sm font-medium text-rose-700">Cortesia</span>
+                <span className="text-xs text-gray-400">(sem cobrança)</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={garantia}
+                  onChange={e => {
+                    setGarantia(e.target.checked)
+                    if (e.target.checked) setCortesia(false)
+                  }}
+                  className="h-4 w-4 rounded border-gray-300 accent-blue-600"
+                />
+                <span className="text-sm font-medium text-blue-700">Garantia</span>
+                <span className="text-xs text-gray-400">(sem cobrança)</span>
+              </label>
+            </div>
+            {(cortesia || garantia) && (
+              <p className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
+                Valor zerado automaticamente — {cortesia ? 'atendimento por cortesia' : 'conserto em garantia'}.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Valores */}
+        <Card className={(cortesia || garantia) ? 'opacity-50 pointer-events-none' : ''}>
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Valores</CardTitle>
           </CardHeader>
@@ -214,7 +260,10 @@ export default function NovaOSPage() {
               {/* Valor Total */}
               <div className="space-y-1.5">
                 <Label htmlFor="valorTotal">
-                  Valor Total (R$) <span className="text-red-500">*</span>
+                  Valor Total (R$){' '}
+                  {cortesia || garantia
+                    ? <span className="text-gray-400 font-normal text-xs">(não aplicável)</span>
+                    : <span className="text-red-500">*</span>}
                 </Label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium">

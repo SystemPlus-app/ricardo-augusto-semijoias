@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { ShoppingBag, Plus, Eye, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -54,11 +55,15 @@ function badgeFormaPagamento(tipo: string) {
   return estilos[tipo] ?? 'bg-gray-100 text-gray-700'
 }
 
-export default function VendasPage() {
+function VendasPageInner() {
   const hoje = toDateStr(new Date())
+  const searchParams = useSearchParams()
 
   const [modo, setModo] = useState<ModoFiltro>('dia')
-  const [diaStr, setDiaStr] = useState(hoje)
+  const [diaStr, setDiaStr] = useState(() => {
+    const paramData = searchParams.get('data')
+    return paramData && /^\d{4}-\d{2}-\d{2}$/.test(paramData) ? paramData : hoje
+  })
   const [mesFiltro, setMesFiltro] = useState(new Date().getMonth() + 1)
   const [anoMesFiltro, setAnoMesFiltro] = useState(anoAtual)
   const [anoFiltro, setAnoFiltro] = useState(anoAtual)
@@ -495,5 +500,13 @@ export default function VendasPage() {
         </Card>
       )}
     </div>
+  )
+}
+
+export default function VendasPage() {
+  return (
+    <Suspense fallback={<div className="py-10 text-center text-gray-400">Carregando...</div>}>
+      <VendasPageInner />
+    </Suspense>
   )
 }
