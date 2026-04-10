@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ShoppingBag, Plus, Eye, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
+import { ShoppingBag, Plus, Eye, ChevronLeft, ChevronRight, Trash2, Download, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -17,7 +17,8 @@ import {
 } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { buscarVendasPorIntervalo, deletarVenda } from '@/lib/services/vendas'
-import { formatarMoeda, formatarDataHora, labelFormaPagamento } from '@/lib/utils'
+import { formatarMoeda, formatarData, formatarDataHora, labelFormaPagamento } from '@/lib/utils'
+import { exportToExcel, type ColumnConfig } from '@/lib/utils/exportExcel'
 import type { Venda } from '@/types'
 
 const MESES_FULL = [
@@ -75,6 +76,45 @@ function VendasPageInner() {
   const [vendas, setVendas] = useState<Venda[]>([])
   const [carregando, setCarregando] = useState(true)
   const [deletando, setDeletando] = useState<string | null>(null)
+  const [exportando, setExportando] = useState(false)
+
+  const COLUNAS_VENDAS: ColumnConfig[] = [
+    { header: 'Data', key: 'data' },
+    { header: 'Cliente', key: 'cliente' },
+    { header: 'Descrição', key: 'descricao' },
+    { header: 'Valor Bruto', key: 'subtotal' },
+    { header: 'Desconto', key: 'desconto' },
+    { header: 'Valor Líquido', key: 'total' },
+    { header: 'Forma de Pagamento', key: 'formasPagamento' },
+    { header: 'Status', key: 'status' },
+  ]
+
+  function handleExportarVendas() {
+    setExportando(true)
+    try {
+      const dados = vendas.map(v => ({
+        data: formatarData(v.criadaEm.toDate()),
+        cliente: v.clienteNome ?? 'Balcão',
+        descricao: v.descricao || '—',
+        subtotal: formatarMoeda(v.subtotal),
+        desconto: formatarMoeda(v.desconto),
+        total: formatarMoeda(v.total),
+        formasPagamento: v.formasPagamento.map(fp => labelFormaPagamento(fp.tipo)).join(', '),
+        status: v.status === 'ativa' ? 'Ativa' : 'Cancelada',
+      }))
+      let nomeArquivo = 'vendas'
+      if (modo === 'dia') nomeArquivo = `vendas-${diaStr}`
+      else if (modo === 'mensal') nomeArquivo = `vendas-${MESES_FULL[mesFiltro - 1].toLowerCase()}-${anoMesFiltro}`
+      else if (modo === 'anual') nomeArquivo = `vendas-${anoFiltro}`
+      else nomeArquivo = `vendas-periodo`
+      exportToExcel(dados, nomeArquivo, COLUNAS_VENDAS)
+      toast.success('Excel exportado com sucesso!')
+    } catch {
+      toast.error('Erro ao exportar')
+    } finally {
+      setExportando(false)
+    }
+  }
 
   async function handleDeletar(id: string) {
     if (!confirm('Deletar esta venda permanentemente? Esta ação não pode ser desfeita.')) return
@@ -184,10 +224,21 @@ function VendasPageInner() {
           <h1 className="text-2xl font-bold text-gray-900">Vendas</h1>
           <p className="text-sm text-gray-500 mt-1">Histórico de vendas</p>
         </div>
-        <Link href="/vendas/nova" className={buttonVariants({ variant: 'default' }) + ' gap-2'}>
-          <Plus className="w-4 h-4" />
-          Nova Venda
-        </Link>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={handleExportarVendas}
+            disabled={exportando || vendas.length === 0}
+          >
+            {exportando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            Exportar Excel
+          </Button>
+          <Link href="/vendas/nova" className={buttonVariants({ variant: 'default' }) + ' gap-2'}>
+            <Plus className="w-4 h-4" />
+            Nova Venda
+          </Link>
+        </div>
       </div>
 
       {/* Abas de modo */}

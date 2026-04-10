@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Plus, Search, Users, AlertCircle } from 'lucide-react'
+import { Plus, Search, Users, AlertCircle, Download, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { escutarClientes } from '@/lib/services/clientes'
 import { formatarMoeda, formatarTelefone } from '@/lib/utils'
+import { exportToExcel, type ColumnConfig } from '@/lib/utils/exportExcel'
 import type { Cliente } from '@/types'
 
 function SkeletonRow() {
@@ -29,6 +30,43 @@ export default function ClientesPage() {
   const [carregando, setCarregando] = useState(true)
   const [busca, setBusca] = useState('')
   const [apenasDevedores, setApenasDevedores] = useState(false)
+  const [exportando, setExportando] = useState(false)
+
+  const COLUNAS_CLIENTES: ColumnConfig[] = [
+    { header: 'Nome', key: 'nome' },
+    { header: 'Telefone', key: 'telefone' },
+    { header: 'Email', key: 'email' },
+    { header: 'Saldo Devedor', key: 'saldo' },
+    { header: 'VIP', key: 'vip' },
+  ]
+
+  const COLUNAS_DIVIDAS: ColumnConfig[] = [
+    { header: 'Nome', key: 'nome' },
+    { header: 'Telefone', key: 'telefone' },
+    { header: 'Email', key: 'email' },
+    { header: 'Saldo Devedor', key: 'saldo' },
+  ]
+
+  function handleExportarClientes() {
+    setExportando(true)
+    try {
+      const dados = filtrados.map(c => ({
+        nome: c.nome,
+        telefone: formatarTelefone(c.telefone),
+        email: c.email ?? '',
+        saldo: c.saldo > 0 ? formatarMoeda(c.saldo) : 'Em dia',
+        vip: c.vip ? 'Sim' : 'Não',
+      }))
+      const nomeArquivo = apenasDevedores ? 'dividas-aberto' : 'clientes'
+      const colunas = apenasDevedores ? COLUNAS_DIVIDAS : COLUNAS_CLIENTES
+      exportToExcel(dados, nomeArquivo, colunas)
+      toast.success('Excel exportado com sucesso!')
+    } catch {
+      toast.error('Erro ao exportar')
+    } finally {
+      setExportando(false)
+    }
+  }
 
   useEffect(() => {
     const unsub = escutarClientes(
@@ -68,10 +106,21 @@ export default function ClientesPage() {
             {carregando ? '...' : `${clientes.filter(c => c.ativo).length} clientes cadastrados`}
           </p>
         </div>
-        <Link href="/clientes/novo" className={buttonVariants({ className: 'gap-2' })}>
-          <Plus className="w-4 h-4" />
-          Novo Cliente
-        </Link>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={handleExportarClientes}
+            disabled={exportando || filtrados.length === 0}
+          >
+            {exportando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            {apenasDevedores ? 'Exportar Dívidas' : 'Exportar Excel'}
+          </Button>
+          <Link href="/clientes/novo" className={buttonVariants({ className: 'gap-2' })}>
+            <Plus className="w-4 h-4" />
+            Novo Cliente
+          </Link>
+        </div>
       </div>
 
       {/* Cards resumo */}

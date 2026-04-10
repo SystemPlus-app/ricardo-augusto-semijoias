@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Wrench, Plus, Search } from 'lucide-react'
+import { Wrench, Plus, Search, Download, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { escutarOS } from '@/lib/services/os'
 import { formatarMoeda, formatarData } from '@/lib/utils'
+import { exportToExcel, type ColumnConfig } from '@/lib/utils/exportExcel'
 import type { OrdemServico, StatusOS } from '@/types'
 
 type FiltroStatus = 'abertas' | 'fabricacao' | 'prontas' | 'entregues' | 'todas'
@@ -50,6 +52,40 @@ export default function ConsertosPage() {
   const [carregando, setCarregando] = useState(true)
   const [filtro, setFiltro] = useState<FiltroStatus>('abertas')
   const [busca, setBusca] = useState('')
+  const [exportando, setExportando] = useState(false)
+
+  const COLUNAS_CONSERTOS: ColumnConfig[] = [
+    { header: 'ID', key: 'id' },
+    { header: 'Cliente', key: 'cliente' },
+    { header: 'Descrição', key: 'descricao' },
+    { header: 'Status', key: 'status' },
+    { header: 'Valor Total', key: 'valorTotal' },
+    { header: 'Depósito', key: 'deposito' },
+    { header: 'Saldo Restante', key: 'saldoRestante' },
+    { header: 'Data', key: 'data' },
+  ]
+
+  function handleExportarConsertos() {
+    setExportando(true)
+    try {
+      const dados = ordensFiltradas.map(os => ({
+        id: '#' + os.id.slice(-6).toUpperCase(),
+        cliente: os.clienteNome,
+        descricao: os.descricao,
+        status: LABEL_STATUS[os.status],
+        valorTotal: formatarMoeda(os.valorTotal),
+        deposito: formatarMoeda(os.deposito),
+        saldoRestante: formatarMoeda(os.saldoRestante),
+        data: formatarData(os.criadaEm.toDate()),
+      }))
+      exportToExcel(dados, `consertos-${filtro}`, COLUNAS_CONSERTOS)
+      toast.success('Excel exportado com sucesso!')
+    } catch {
+      toast.error('Erro ao exportar')
+    } finally {
+      setExportando(false)
+    }
+  }
 
   useEffect(() => {
     const cancelar = escutarOS((novasOrdens) => {
@@ -98,13 +134,24 @@ export default function ConsertosPage() {
           <h1 className="text-2xl font-bold text-gray-900">Consertos</h1>
           <p className="text-sm text-gray-500 mt-1">Ordens de serviço de consertos de semijoias</p>
         </div>
-        <Link
-          href="/consertos/nova"
-          className={buttonVariants({ variant: 'default' }) + ' gap-2'}
-        >
-          <Plus className="w-4 h-4" />
-          Nova OS
-        </Link>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={handleExportarConsertos}
+            disabled={exportando || ordensFiltradas.length === 0}
+          >
+            {exportando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            Exportar Excel
+          </Button>
+          <Link
+            href="/consertos/nova"
+            className={buttonVariants({ variant: 'default' }) + ' gap-2'}
+          >
+            <Plus className="w-4 h-4" />
+            Nova OS
+          </Link>
+        </div>
       </div>
 
       {/* Cards de resumo */}

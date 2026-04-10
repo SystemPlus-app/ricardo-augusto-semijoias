@@ -15,6 +15,7 @@ import {
   CreditCard,
   QrCode,
   BookOpen,
+  Download,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -42,6 +43,7 @@ import {
 } from '@/lib/services/caixa'
 import { buscarVendasHoje } from '@/lib/services/vendas'
 import { formatarMoeda, formatarDataHora, labelFormaPagamento } from '@/lib/utils'
+import { exportToExcel, type ColumnConfig } from '@/lib/utils/exportExcel'
 import type { CaixaDiario, MovimentacaoCaixa, FormaPagamentoTipo } from '@/types'
 import type { Venda } from '@/types'
 
@@ -452,6 +454,38 @@ function TelaCaixaAtivo({
 }) {
   const [dialogMovOpen, setDialogMovOpen] = useState(false)
   const [dialogFecharOpen, setDialogFecharOpen] = useState(false)
+  const [exportando, setExportando] = useState(false)
+
+  const COLUNAS_CAIXA: ColumnConfig[] = [
+    { header: 'Hora', key: 'hora' },
+    { header: 'Cliente', key: 'cliente' },
+    { header: 'Descrição', key: 'descricao' },
+    { header: 'Total', key: 'total' },
+    { header: 'Formas de Pagamento', key: 'formasPagamento' },
+    { header: 'Status', key: 'status' },
+  ]
+
+  function handleExportarCaixa() {
+    setExportando(true)
+    try {
+      const dados = vendas.map(v => ({
+        hora: formatarDataHora(v.criadaEm.toDate()),
+        cliente: v.clienteNome ?? 'Balcão',
+        descricao: v.descricao || '—',
+        total: formatarMoeda(v.total),
+        formasPagamento: v.formasPagamento
+          .map(fp => `${labelFormaPagamento(fp.tipo)}: ${formatarMoeda(fp.valor)}`)
+          .join('; '),
+        status: v.status === 'ativa' ? 'Ativa' : 'Cancelada',
+      }))
+      exportToExcel(dados, `caixa-${caixa.data}`, COLUNAS_CAIXA)
+      toast.success('Excel exportado com sucesso!')
+    } catch {
+      toast.error('Erro ao exportar')
+    } finally {
+      setExportando(false)
+    }
+  }
 
   // Totais de vendas por forma de pagamento
   const totaisPorForma = vendas.reduce<Record<string, number>>(
@@ -515,13 +549,25 @@ function TelaCaixaAtivo({
             </p>
           </div>
         </div>
-        <Link
-          href="/caixa/historico"
-          className={buttonVariants({ variant: 'outline', size: 'sm' }) + ' gap-2'}
-        >
-          <History className="w-4 h-4" />
-          Histórico
-        </Link>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            onClick={handleExportarCaixa}
+            disabled={exportando || vendas.length === 0}
+          >
+            {exportando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            Exportar Excel
+          </Button>
+          <Link
+            href="/caixa/historico"
+            className={buttonVariants({ variant: 'outline', size: 'sm' }) + ' gap-2'}
+          >
+            <History className="w-4 h-4" />
+            Histórico
+          </Link>
+        </div>
       </div>
 
       {/* Fechamento — banner de resultado */}

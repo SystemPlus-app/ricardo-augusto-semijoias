@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { TrendingUp, Plus, Trash2, AlertCircle, Info, Pencil, Check, X } from 'lucide-react'
+import { TrendingUp, Plus, Trash2, AlertCircle, Info, Pencil, Check, X, Download, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -25,6 +25,7 @@ import {
   excluirComissaoManual,
 } from '@/lib/services/comissoes_manuais'
 import { formatarMoeda } from '@/lib/utils'
+import { exportToExcel, type ColumnConfig } from '@/lib/utils/exportExcel'
 import type { Vendedora, ComissaoManual } from '@/types'
 
 const MESES = [
@@ -69,6 +70,37 @@ export default function ComissoesPage() {
 
   // Exclusão
   const [excluindo, setExcluindo] = useState<ComissaoManual | null>(null)
+  const [exportando, setExportando] = useState(false)
+
+  const COLUNAS_COMISSOES: ColumnConfig[] = [
+    { header: 'Dia', key: 'dia' },
+    { header: 'Vendedora', key: 'vendedora' },
+    { header: 'Descrição', key: 'descricao' },
+    { header: 'Valor Venda', key: 'valorVenda' },
+    { header: 'Comissão %', key: 'taxa' },
+    { header: 'Comissão R$', key: 'comissao' },
+  ]
+
+  function handleExportarComissoes() {
+    setExportando(true)
+    try {
+      const dados = manuaisFiltrados.map(m => ({
+        dia: m.dia ?? '—',
+        vendedora: m.vendedor,
+        descricao: m.descricao,
+        valorVenda: formatarMoeda(m.valor),
+        taxa: `${((m.taxaComissao ?? 0.03) * 100).toFixed(1)}%`,
+        comissao: formatarMoeda(comissaoCalculada(m)),
+      }))
+      const nomeMesExport = MESES.find(m => m.valor === mesSelecionado)?.label.toLowerCase() ?? String(mesSelecionado)
+      exportToExcel(dados, `comissoes-${nomeMesExport}-${anoSelecionado}`, COLUNAS_COMISSOES)
+      toast.success('Excel exportado com sucesso!')
+    } catch {
+      toast.error('Erro ao exportar')
+    } finally {
+      setExportando(false)
+    }
+  }
 
   const anoMes = `${anoSelecionado}-${String(mesSelecionado).padStart(2, '0')}`
   const nomeMes = MESES.find((m) => m.valor === mesSelecionado)?.label ?? ''
@@ -173,10 +205,21 @@ export default function ComissoesPage() {
           <h1 className="text-2xl font-bold text-gray-900">Comissões</h1>
           <p className="text-sm text-gray-500 mt-1">Controle manual de comissões — não afeta vendas nem caixa</p>
         </div>
-        <span className="inline-flex items-center gap-1 text-xs text-gray-500 bg-gray-100 border border-gray-200 rounded-full px-3 py-1">
-          <Info className="w-3 h-3" />
-          Apenas controle interno
-        </span>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={handleExportarComissoes}
+            disabled={exportando || manuaisFiltrados.length === 0}
+          >
+            {exportando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            Exportar Excel
+          </Button>
+          <span className="inline-flex items-center gap-1 text-xs text-gray-500 bg-gray-100 border border-gray-200 rounded-full px-3 py-1">
+            <Info className="w-3 h-3" />
+            Apenas controle interno
+          </span>
+        </div>
       </div>
 
       {/* Filtro de período */}
