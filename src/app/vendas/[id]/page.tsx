@@ -137,13 +137,19 @@ export default function VendaDetalhePage() {
     setErroEdicao('')
   }
 
-  const totalEdit = FORMAS_PRINCIPAIS
+  const FORMAS_RECEBIDAS: FormaPagamentoTipo[] = [
+    'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'pix',
+  ]
+  const totalEdit = FORMAS_RECEBIDAS
     .filter(t => editFormas.has(t))
     .reduce((s, t) => s + (parseFloat(editValores[t].replace(',', '.')) || 0), 0)
+  const valorMarcadoEdit = editFormas.has('marcado')
+    ? (parseFloat(editValores['marcado'].replace(',', '.')) || 0)
+    : 0
 
   async function salvarEdicao() {
     const temPrincipal = FORMAS_PRINCIPAIS.some(f => editFormas.has(f))
-    if (!temPrincipal || totalEdit <= 0) {
+    if (!temPrincipal || (totalEdit <= 0 && valorMarcadoEdit <= 0)) {
       setErroEdicao('Selecione pelo menos uma forma de pagamento com valor maior que zero')
       return
     }

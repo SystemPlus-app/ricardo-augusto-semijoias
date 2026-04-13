@@ -454,6 +454,13 @@ export default function ClienteDetalhePage() {
             <Trash2 className="w-4 h-4" />
             Excluir
           </Button>
+          <Link
+            href={`/vendas/nova?forma=marcado&clienteId=${id}`}
+            className={buttonVariants({ variant: 'outline', size: 'sm' }) + ' gap-2'}
+          >
+            <ShoppingBag className="w-4 h-4" />
+            Adicionar Compra
+          </Link>
           {temDebito && (
             <Button
               onClick={() => setDialogPagamento(true)}

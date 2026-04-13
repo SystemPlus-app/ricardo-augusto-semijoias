@@ -86,16 +86,23 @@ function NovaVendaInner() {
       .finally(() => setCarregandoClientes(false))
   }, [])
 
-  // Pré-selecionar forma de pagamento via query param (atalho do painel)
+  // Pré-selecionar forma de pagamento e cliente via query param (atalho do painel / ficha do cliente)
   useEffect(() => {
     const forma = searchParams.get('forma') as FormaPagamentoTipo | null
     if (forma && TODAS_FORMAS.includes(forma)) {
       setFormasSelecionadas(new Set([forma]))
     }
+    const clienteIdParam = searchParams.get('clienteId')
+    if (clienteIdParam) {
+      setClienteId(clienteIdParam)
+    }
   }, [searchParams])
 
-  // Total = soma dos valores das formas principais selecionadas
-  const total = FORMAS_PRINCIPAIS
+  // Total = apenas o que foi efetivamente recebido (marcado é fiado, não entra no total do dia)
+  const FORMAS_RECEBIDAS: FormaPagamentoTipo[] = [
+    'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'pix',
+  ]
+  const total = FORMAS_RECEBIDAS
     .filter(t => formasSelecionadas.has(t))
     .reduce((sum, tipo) => sum + (parseFloat(valoresPagamento[tipo].replace(',', '.')) || 0), 0)
   const temMarcado = formasSelecionadas.has('marcado')
@@ -142,7 +149,7 @@ function NovaVendaInner() {
     })
     if (!temAlgumaPrincipal && !temApenasControle) {
       novosErros.pagamentos = 'Selecione pelo menos uma forma de pagamento'
-    } else if (temAlgumaPrincipal && total <= 0) {
+    } else if (temAlgumaPrincipal && total <= 0 && valorMarcado <= 0) {
       novosErros.pagamentos = 'Informe um valor maior que zero em pelo menos uma forma de pagamento'
     }
     if (temMarcado && !clienteId) novosErros.cliente = 'Selecione um cliente para vendas marcadas (fiado)'

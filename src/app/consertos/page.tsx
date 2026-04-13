@@ -247,12 +247,16 @@ export default function ConsertosPage() {
 
   const ordensFiltradas = ordens
     .filter(o => {
+      const termo = busca.trim().toLowerCase()
+      if (termo) {
+        if (o.status === 'cancelada') return false
+        return o.clienteNome.toLowerCase().includes(termo)
+      }
       if (filtroLista === 'abertas'    && o.status !== 'recebida')    return false
       if (filtroLista === 'fabricacao' && o.status !== 'em_andamento') return false
       if (filtroLista === 'prontas'    && o.status !== 'pronta')       return false
       if (filtroLista === 'entregues'  && o.status !== 'entregue')     return false
       if (filtroLista === 'todas'      && o.status === 'cancelada')    return false
-      if (busca.trim()) return o.clienteNome.toLowerCase().includes(busca.trim().toLowerCase())
       return true
     })
     .sort((a, b) => a.clienteNome.localeCompare(b.clienteNome, 'pt-BR'))
