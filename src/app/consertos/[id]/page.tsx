@@ -47,7 +47,7 @@ const COR_STATUS: Record<StatusOS, string> = {
   cancelada: 'bg-red-100 text-red-700',
 }
 
-const FORMAS_PAGAMENTO: FormaPagamentoTipo[] = ['dinheiro', 'getnet', 'rede', 'pix', 'marcado']
+const FORMAS_PAGAMENTO: FormaPagamentoTipo[] = ['dinheiro', 'getnet', 'rede', 'cielo', 'pix', 'marcado']
 
 const PIPELINE: StatusOS[] = ['recebida', 'em_andamento', 'pronta', 'entregue']
 
