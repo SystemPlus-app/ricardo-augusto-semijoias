@@ -62,9 +62,9 @@ type Aba = 'dia' | 'resumo' | 'comparativo'
 
 // Todos os tipos de pagamento que somam no faturamento (exceto controle)
 const FORMAS_FATURAMENTO = [
-  'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'pix', 'marcado',
+  'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'cielo_recebido', 'pix', 'marcado',
   // legado
-  'getnet', 'rede', 'pixnet',
+  'getnet', 'rede', 'pixnet', 'cielo',
 ]
 
 function toDateStr(d: Date) { return d.toISOString().slice(0, 10) }
