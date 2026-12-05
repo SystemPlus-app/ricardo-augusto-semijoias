@@ -5,7 +5,7 @@ import type { FormaPagamentoTipo } from '@/types'
 
 export interface TransacaoMaquina {
   id: string
-  tipo: FormaPagamentoTipo // 'getnet' | 'rede' | 'pixnet'
+  tipo: FormaPagamentoTipo // 'getnet' | 'rede' | 'pixnet' | 'cielo'
   valor: number            // BRL, e.g. 150.00
   data: Date
   descricao: string
