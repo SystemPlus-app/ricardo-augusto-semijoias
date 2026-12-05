@@ -5,9 +5,11 @@ export type FormaPagamentoTipo =
   | 'getnet'           // bruto cobrado do cliente — apenas controle, não entra no total do dia
   | 'rede'             // bruto cobrado do cliente — apenas controle, não entra no total do dia
   | 'pixnet'           // bruto cobrado do cliente — apenas controle, não entra no total do dia
+  | 'cielo' // bruto cobrado do cliente — apenas controle, não entra no total do dia
   | 'getnet_recebido'  // valor líquido creditado pela Getnet — entra no total do dia
-  | 'rede_recebido'    // valor líquido creditado pela Rede — entra no total do dia
+    | 'rede_recebido'    // valor líquido creditado pela Rede — entra no total do dia
   | 'pixnet_recebido'  // valor líquido creditado pelo Pixnet — entra no total do dia
+  | 'cielo_recebido' // valor líquido creditado pela Cielo — entra no total do dia
   | 'pix'
   | 'marcado'          // fiado — não entra no total do dia
 
