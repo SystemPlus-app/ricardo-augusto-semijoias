@@ -23,7 +23,7 @@ import { formatarMoeda, labelFormaPagamento } from '@/lib/utils'
 import type { Cliente, FormaPagamentoTipo, OSInput } from '@/types'
 import { Timestamp } from 'firebase/firestore'
 
-const FORMAS_PAGAMENTO: FormaPagamentoTipo[] = ['dinheiro', 'getnet', 'rede', 'pix', 'marcado']
+const FORMAS_PAGAMENTO: FormaPagamentoTipo[] = ['dinheiro', 'getnet', 'rede', 'cielo', 'pix', 'marcado']
 
 export default function NovaOSPage() {
   const router = useRouter()
