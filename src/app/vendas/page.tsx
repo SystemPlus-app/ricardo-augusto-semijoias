@@ -50,7 +50,9 @@ function badgeFormaPagamento(tipo: string) {
     cartao:          'bg-blue-100 text-blue-700 border-blue-200',
     pix:             'bg-green-100 text-green-700 border-green-200',
     pixnet:          'bg-teal-100 text-teal-700 border-teal-200',
+    cielo: 'bg-pink-100 text-pink-700 border-pink-200',
     pixnet_recebido: 'bg-teal-100 text-teal-700 border-teal-200',
+    cielo_recebido: 'bg-pink-100 text-pink-700 border-pink-200',
     marcado:         'bg-orange-100 text-orange-700 border-orange-200',
   }
   return estilos[tipo] ?? 'bg-gray-100 text-gray-700'
@@ -169,7 +171,7 @@ function VendasPageInner() {
   const vendasAtivas = vendas.filter(v => v.status === 'ativa')
   const totalGeral = vendasAtivas.reduce((s, v) => s + v.total, 0)
 
-  const FORMAS_CONTROLE = ['getnet', 'rede', 'pixnet'] as const
+  const FORMAS_CONTROLE = ['getnet', 'rede', 'pixnet', 'cielo'] as const
   type FormaControle = typeof FORMAS_CONTROLE[number]
 
   function somaControle(vs: Venda[], tipo: FormaControle): number {
@@ -185,6 +187,7 @@ function VendasPageInner() {
     getnet: somaControle(vendasAtivas, 'getnet'),
     rede: somaControle(vendasAtivas, 'rede'),
     pixnet: somaControle(vendasAtivas, 'pixnet'),
+    cielo: somaControle(vendasAtivas, 'cielo'),
   }
 
   // Agrupamento por dia para modos mensal/anual/periodo
