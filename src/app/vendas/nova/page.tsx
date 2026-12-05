@@ -18,17 +18,17 @@ import type { Cliente, FormaPagamentoTipo, VendaInput, ParcelaFiadoInput } from 
 
 // Formas que contam na validação (o que a empresa recebeu / o que o cliente deve)
 const FORMAS_PRINCIPAIS: FormaPagamentoTipo[] = [
-  'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'pix', 'marcado',
+  'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'cielo_recebido', 'pix', 'marcado',
 ]
 
 // Formas de controle — registram o bruto cobrado do cliente, não afetam total da venda
-const FORMAS_CONTROLE: FormaPagamentoTipo[] = ['getnet', 'rede', 'pixnet']
+const FORMAS_CONTROLE: FormaPagamentoTipo[] = ['getnet', 'rede', 'pixnet', 'cielo']
 
 const TODAS_FORMAS: FormaPagamentoTipo[] = [...FORMAS_PRINCIPAIS, ...FORMAS_CONTROLE]
 
 const EMPTY_VALORES: Record<FormaPagamentoTipo, string> = {
-  dinheiro: '', getnet: '', rede: '', pix: '', pixnet: '', marcado: '',
-  getnet_recebido: '', rede_recebido: '', pixnet_recebido: '',
+  dinheiro: '', getnet: '', rede: '', pix: '', pixnet: '', cielo: '', marcado: '',
+  getnet_recebido: '', rede_recebido: '', pixnet_recebido: '', cielo_recebido: '',
 }
 
 const COR_FORMA: Record<FormaPagamentoTipo, string> = {
@@ -36,11 +36,13 @@ const COR_FORMA: Record<FormaPagamentoTipo, string> = {
   getnet_recebido: 'border-blue-400 bg-blue-50 text-blue-800',
   rede_recebido: 'border-purple-400 bg-purple-50 text-purple-800',
   pixnet_recebido: 'border-teal-400 bg-teal-50 text-teal-800',
+  cielo_recebido: 'border-pink-400 bg-pink-50 text-pink-800',
   pix: 'border-green-400 bg-green-50 text-green-800',
   marcado: 'border-orange-400 bg-orange-50 text-orange-800',
   getnet: 'border-blue-300 bg-white text-blue-600',
   rede: 'border-purple-300 bg-white text-purple-600',
   pixnet: 'border-teal-300 bg-white text-teal-600',
+  cielo: 'border-pink-300 bg-white text-pink-600',
 }
 
 const COR_FORMA_ATIVA: Record<FormaPagamentoTipo, string> = {
@@ -48,11 +50,13 @@ const COR_FORMA_ATIVA: Record<FormaPagamentoTipo, string> = {
   getnet_recebido: 'border-blue-600 bg-blue-200 text-blue-900 ring-2 ring-blue-400',
   rede_recebido: 'border-purple-600 bg-purple-200 text-purple-900 ring-2 ring-purple-400',
   pixnet_recebido: 'border-teal-600 bg-teal-200 text-teal-900 ring-2 ring-teal-400',
+  cielo_recebido: 'border-pink-600 bg-pink-200 text-pink-900 ring-2 ring-pink-400',
   pix: 'border-green-600 bg-green-200 text-green-900 ring-2 ring-green-400',
   marcado: 'border-orange-600 bg-orange-200 text-orange-900 ring-2 ring-orange-400',
   getnet: 'border-blue-500 bg-blue-100 text-blue-800 ring-2 ring-blue-300',
   rede: 'border-purple-500 bg-purple-100 text-purple-800 ring-2 ring-purple-300',
   pixnet: 'border-teal-500 bg-teal-100 text-teal-800 ring-2 ring-teal-300',
+  cielo: 'border-pink-500 bg-pink-100 text-pink-800 ring-2 ring-pink-300',
 }
 
 function NovaVendaInner() {
@@ -100,7 +104,7 @@ function NovaVendaInner() {
 
   // Total = apenas o que foi efetivamente recebido (marcado é fiado, não entra no total do dia)
   const FORMAS_RECEBIDAS: FormaPagamentoTipo[] = [
-    'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'pix',
+    'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'cielo_recebido', 'pix',
   ]
   const total = FORMAS_RECEBIDAS
     .filter(t => formasSelecionadas.has(t))
