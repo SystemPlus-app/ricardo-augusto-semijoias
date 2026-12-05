@@ -33,7 +33,9 @@ const COR_FORMA: Record<string, string> = {
   rede_recebido: 'bg-purple-100 text-purple-700 border-purple-200',
   pix: 'bg-green-100 text-green-700 border-green-200',
   pixnet: 'bg-teal-100 text-teal-700 border-teal-200',
+  cielo: 'bg-pink-100 text-pink-700 border-pink-200',
   pixnet_recebido: 'bg-teal-100 text-teal-700 border-teal-200',
+  cielo_recebido: 'bg-pink-100 text-pink-700 border-pink-200',
   marcado: 'bg-orange-100 text-orange-700 border-orange-200',
 }
 
@@ -42,22 +44,23 @@ const COR_FORMA_ATIVA: Record<string, string> = {
   getnet_recebido: 'border-blue-600 bg-blue-200 text-blue-900 ring-2 ring-blue-400',
   rede_recebido: 'border-purple-600 bg-purple-200 text-purple-900 ring-2 ring-purple-400',
   pixnet_recebido: 'border-teal-600 bg-teal-200 text-teal-900 ring-2 ring-teal-400',
+  cielo_recebido: 'border-pink-600 bg-pink-200 text-pink-900 ring-2 ring-pink-400',
   pix: 'border-green-600 bg-green-200 text-green-900 ring-2 ring-green-400',
   marcado: 'border-orange-600 bg-orange-200 text-orange-900 ring-2 ring-orange-400',
   getnet: 'border-blue-500 bg-blue-100 text-blue-800 ring-2 ring-blue-300',
   rede: 'border-purple-500 bg-purple-100 text-purple-800 ring-2 ring-purple-300',
   pixnet: 'border-teal-500 bg-teal-100 text-teal-800 ring-2 ring-teal-300',
+  cielo: 'border-pink-500 bg-pink-100 text-pink-800 ring-2 ring-pink-300',
 }
-
 const FORMAS_PRINCIPAIS: FormaPagamentoTipo[] = [
-  'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'pix', 'marcado',
+  'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'cielo_recebido', 'pix', 'marcado',
 ]
-const FORMAS_CONTROLE: FormaPagamentoTipo[] = ['getnet', 'rede', 'pixnet']
+const FORMAS_CONTROLE: FormaPagamentoTipo[] = ['getnet', 'rede', 'pixnet', 'cielo']
 const TODAS_FORMAS: FormaPagamentoTipo[] = [...FORMAS_PRINCIPAIS, ...FORMAS_CONTROLE]
 
 const EMPTY_VALORES: Record<FormaPagamentoTipo, string> = {
-  dinheiro: '', getnet: '', rede: '', pix: '', pixnet: '', marcado: '',
-  getnet_recebido: '', rede_recebido: '', pixnet_recebido: '',
+  dinheiro: '', getnet: '', rede: '', pix: '', pixnet: '', cielo: '', marcado: '',
+getnet_recebido: '', rede_recebido: '', pixnet_recebido: '', cielo_recebido: '',
 }
 
 function toDateStr(d: Date) { return d.toISOString().slice(0, 10) }
@@ -138,7 +141,7 @@ export default function VendaDetalhePage() {
   }
 
   const FORMAS_RECEBIDAS: FormaPagamentoTipo[] = [
-    'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'pix',
+    'dinheiro', 'getnet_recebido', 'rede_recebido', 'pixnet_recebido', 'cielo_recebido', 'pix',
   ]
   const totalEdit = FORMAS_RECEBIDAS
     .filter(t => editFormas.has(t))
