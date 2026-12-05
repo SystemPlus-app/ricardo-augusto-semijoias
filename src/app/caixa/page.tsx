@@ -65,6 +65,7 @@ const ICONE_FORMA: Record<string, React.ElementType> = {
   dinheiro: DollarSign,
   getnet:   CreditCard,
   rede:     CreditCard,
+  cielo:    CreditCard,
   cartao:   CreditCard,
   pix:      QrCode,
   marcado:  BookOpen,
@@ -74,6 +75,7 @@ const COR_FORMA: Record<string, string> = {
   dinheiro: 'bg-gray-50 border-gray-200 text-gray-700',
   getnet:   'bg-blue-50 border-blue-200 text-blue-700',
   rede:     'bg-purple-50 border-purple-200 text-purple-700',
+  cielo:    'bg-pink-50 border-pink-200 text-pink-700',
   cartao:   'bg-blue-50 border-blue-200 text-blue-700',
   pix:      'bg-green-50 border-green-200 text-green-700',
   marcado:  'bg-orange-50 border-orange-200 text-orange-700',
@@ -495,7 +497,7 @@ function TelaCaixaAtivo({
       })
       return acc
     },
-    { dinheiro: 0, getnet: 0, rede: 0, pix: 0, marcado: 0 }
+    { dinheiro: 0, getnet: 0, rede: 0, cielo: 0, pix: 0, marcado: 0 }
   )
 
   const totalVendas = vendas.reduce((s, v) => s + v.total, 0)
@@ -756,11 +758,11 @@ function TelaCaixaAtivo({
           )}
 
           {/* Vendas não-dinheiro */}
-          {(['getnet', 'rede', 'pix', 'marcado'] as const).some(f => (totaisPorForma[f] ?? 0) > 0) && (
+          {(['getnet', 'rede', 'cielo', 'pix', 'marcado'] as const).some(f => (totaisPorForma[f] ?? 0) > 0) && (
             <>
               <Separator />
               <p className="text-xs text-gray-400 pt-1">Não impactam o saldo físico:</p>
-              {(['getnet', 'rede', 'pix', 'marcado'] as const).map(f =>
+              {(['getnet', 'rede', 'cielo', 'pix', 'marcado'] as const).map(f =>
                 (totaisPorForma[f] ?? 0) > 0 ? (
                   <div key={f} className="flex items-center justify-between">
                     <span className="text-xs text-gray-500">{labelFormaPagamento(f)}</span>
