@@ -20,6 +20,7 @@ interface BreakdownPagamento {
   getnetRecebido: number  // novo tipo getnet_recebido + legado getnet com valorLiquido
   redeRecebido: number
   pixnetRecebido: number
+  cieloRecebido: number
   pix: number
   marcado: number
 }
@@ -138,20 +139,21 @@ export default function PainelPage() {
 
   const clientesDevedores = clientes.filter((c) => c.ativo && c.saldo > 0)
   const totalFiado = clientesDevedores.reduce((sum, c) => sum + c.saldo, 0)
-
-  const breakdown: BreakdownPagamento = { dinheiro: 0, getnetRecebido: 0, redeRecebido: 0, pixnetRecebido: 0, pix: 0, marcado: 0 }
+const breakdown: BreakdownPagamento = { dinheiro: 0, getnetRecebido: 0, redeRecebido: 0, pixnetRecebido: 0, cieloRecebido: 0, pix: 0, marcado: 0 }
   for (const venda of vendasAtivasHoje) {
     for (const fp of venda.formasPagamento) {
       if (fp.tipo === 'dinheiro') breakdown.dinheiro += fp.valor
       else if (fp.tipo === 'getnet_recebido') breakdown.getnetRecebido += fp.valor
       else if (fp.tipo === 'rede_recebido') breakdown.redeRecebido += fp.valor
       else if (fp.tipo === 'pixnet_recebido') breakdown.pixnetRecebido += fp.valor
+        else if (fp.tipo === 'cielo_recebido') breakdown.cieloRecebido += fp.valor
       else if (fp.tipo === 'pix') breakdown.pix += fp.valor
       else if (fp.tipo === 'marcado') breakdown.marcado += fp.valor
       // legado: getnet/rede/pixnet com valorLiquido ainda contam como "recebido"
       else if (fp.tipo === 'getnet' && fp.valorLiquido) breakdown.getnetRecebido += fp.valorLiquido
       else if (fp.tipo === 'rede' && fp.valorLiquido) breakdown.redeRecebido += fp.valorLiquido
       else if (fp.tipo === 'pixnet' && fp.valorLiquido) breakdown.pixnetRecebido += fp.valorLiquido
+      else if (fp.tipo === 'cielo' && fp.valorLiquido) breakdown.cieloRecebido += fp.valorLiquido
     }
   }
 
@@ -450,6 +452,16 @@ export default function PainelPage() {
                     <p className="text-sm font-semibold text-teal-900">{formatarMoeda(breakdown.pixnetRecebido)}</p>
                   </div>
                 </Link>
+                {/* Cielo Recebido */}
+                <Link href="/vendas/nova?forma=cielo_recebido"
+                    className="flex items-start gap-3 rounded-xl border border-pink-200 bg-pink-50 p-4 hover:bg-pink-100 hover:border-pink-400 transition-colors group"
+              >
+                  <CreditCard className="h-5 w-5 shrink-0 text-pink-700 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-xs text-pink-600 font-medium">Cielo Recebido</p>
+                <p className="text-sm font-semibold text-pink-900">{formatarMoeda(breakdown.cieloRecebido)}</p>
+            </div>
+            </Link>
 
                 {/* Pix */}
                 <Link href="/vendas/nova?forma=pix"
@@ -479,7 +491,7 @@ export default function PainelPage() {
               <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 px-5 py-3">
                 <p className="text-sm font-medium text-muted-foreground">Total recebido hoje</p>
                 <p className="text-base font-bold text-foreground">
-                  {formatarMoeda(breakdown.dinheiro + breakdown.getnetRecebido + breakdown.redeRecebido + breakdown.pixnetRecebido + breakdown.pix)}
+                  {formatarMoeda(breakdown.dinheiro + breakdown.getnetRecebido + breakdown.redeRecebido + breakdown.pixnetRecebido + breakdown.cieloRecebido + breakdown.pix)}
                 </p>
               </div>
             </>
