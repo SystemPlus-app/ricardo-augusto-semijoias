@@ -20,10 +20,11 @@ import {
   Check,
   X,
   Crown,
-  Gift,
   Ticket,
   Trash2,
   Receipt,
+  BadgeDollarSign,
+  CircleDollarSign,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -47,6 +48,8 @@ import {
   escutarCliente,
   escutarTransacoesCliente,
   registrarPagamento,
+  registrarDebitoCliente,
+  registrarCreditoCliente,
   atualizarCliente,
   atualizarSaldoCliente,
   deletarCliente,
@@ -94,6 +97,16 @@ export default function ClienteDetalhePage() {
   const [descPagamento, setDescPagamento] = useState('')
   const [erroPagamento, setErroPagamento] = useState('')
   const [registrando, setRegistrando] = useState(false)
+
+  // Dialog débito/crédito manual
+  const [dialogDebito, setDialogDebito] = useState(false)
+  const [valorDebito, setValorDebito] = useState('')
+  const [descDebito, setDescDebito] = useState('')
+  const [registrandoDebito, setRegistrandoDebito] = useState(false)
+  const [dialogCredito, setDialogCredito] = useState(false)
+  const [valorCredito, setValorCredito] = useState('')
+  const [descCredito, setDescCredito] = useState('')
+  const [registrandoCredito, setRegistrandoCredito] = useState(false)
 
   // Edição inline de nome
   const [editandoNome, setEditandoNome] = useState(false)
@@ -168,13 +181,9 @@ export default function ClienteDetalhePage() {
   async function handlePagamento() {
     const valor = parseFloat(valorPagamento.replace(',', '.'))
     if (!valor || valor <= 0) { setErroPagamento('Informe um valor válido'); return }
-    if (cliente && valor > cliente.saldo + 0.01) {
-      setErroPagamento(`Valor maior que o saldo devedor (${formatarMoeda(cliente.saldo)})`)
-      return
-    }
     setRegistrando(true)
     try {
-      const restante = Math.max(0, (cliente?.saldo ?? 0) - valor)
+      const restante = (cliente?.saldo ?? 0) - valor
       await registrarPagamento(id, valor, descPagamento.trim() || 'Pagamento')
       setComprovanteValor(valor)
       setComprovanteRestante(restante)
@@ -189,6 +198,46 @@ export default function ClienteDetalhePage() {
       toast.error('Erro ao registrar pagamento. Tente novamente.')
     } finally {
       setRegistrando(false)
+    }
+  }
+
+  async function handleDebitoManual() {
+    const valor = parseFloat(valorDebito.replace(',', '.'))
+    if (!valor || valor <= 0) {
+      toast.error('Informe um valor válido')
+      return
+    }
+    setRegistrandoDebito(true)
+    try {
+      await registrarDebitoCliente(id, valor, descDebito.trim() || 'Compra marcada')
+      toast.success('Marcado lançado no cliente.')
+      setDialogDebito(false)
+      setValorDebito('')
+      setDescDebito('')
+    } catch {
+      toast.error('Erro ao lançar marcado.')
+    } finally {
+      setRegistrandoDebito(false)
+    }
+  }
+
+  async function handleCreditoManual() {
+    const valor = parseFloat(valorCredito.replace(',', '.'))
+    if (!valor || valor <= 0) {
+      toast.error('Informe um valor válido')
+      return
+    }
+    setRegistrandoCredito(true)
+    try {
+      await registrarCreditoCliente(id, valor, descCredito.trim() || 'Crédito')
+      toast.success('Crédito lançado no cliente.')
+      setDialogCredito(false)
+      setValorCredito('')
+      setDescCredito('')
+    } catch {
+      toast.error('Erro ao lançar crédito.')
+    } finally {
+      setRegistrandoCredito(false)
     }
   }
 
@@ -223,9 +272,11 @@ export default function ClienteDetalhePage() {
       `💳 Forma: ${comprovanteDesc}`,
       `💰 Valor pago: *${formatarMoeda(comprovanteValor)}*`,
       `📅 Data: ${dataFmt} às ${horaFmt}`,
-      comprovanteRestante > 0
-        ? `⚠️ Saldo restante: ${formatarMoeda(comprovanteRestante)}`
-        : `✅ Débito quitado!`,
+      comprovanteRestante < 0
+        ? `💙 Crédito disponível: ${formatarMoeda(Math.abs(comprovanteRestante))}`
+        : comprovanteRestante > 0
+          ? `⚠️ Saldo restante: ${formatarMoeda(comprovanteRestante)}`
+          : `✅ Débito quitado!`,
       ``,
       `Obrigada, ${nomeFirst}! 💛`,
     ]
@@ -415,6 +466,8 @@ export default function ClienteDetalhePage() {
   }
 
   const temDebito = cliente.saldo > 0
+  const temCredito = cliente.saldo < 0
+  const creditoDisponivel = Math.abs(cliente.saldo)
   const totalGasto = transacoes.filter((t) => t.tipo === 'compra' && t.status === 'ativa').reduce((s, t) => s + t.valor, 0)
   const totalCompras = transacoes.filter((t) => t.tipo === 'compra').length
 
@@ -461,6 +514,24 @@ export default function ClienteDetalhePage() {
             <ShoppingBag className="w-4 h-4" />
             Adicionar Compra
           </Link>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDialogDebito(true)}
+            className="gap-2 border-orange-200 text-orange-700 hover:bg-orange-50"
+          >
+            <BadgeDollarSign className="w-4 h-4" />
+            Marcar
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDialogCredito(true)}
+            className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50"
+          >
+            <CircleDollarSign className="w-4 h-4" />
+            Crédito
+          </Button>
           {temDebito && (
             <Button
               onClick={() => setDialogPagamento(true)}
@@ -520,6 +591,14 @@ export default function ClienteDetalhePage() {
               </div>
             </div>
           )}
+        </div>
+      ) : temCredito ? (
+        <div className="rounded-xl bg-blue-50 border border-blue-200 px-5 py-3 flex items-center gap-3">
+          <CircleDollarSign className="w-5 h-5 text-blue-600" />
+          <div>
+            <p className="text-sm text-blue-700 font-medium">Cliente com crédito disponível</p>
+            <p className="text-2xl font-bold text-blue-800 mt-0.5">{formatarMoeda(creditoDisponivel)}</p>
+          </div>
         </div>
       ) : (
         <div className="rounded-xl bg-green-50 border border-green-200 px-5 py-3 flex items-center gap-3">
@@ -1019,9 +1098,11 @@ export default function ClienteDetalhePage() {
                 </span>
               </div>
               <div className="flex justify-between border-t border-green-200 pt-1.5 mt-1.5">
-                <span className="text-gray-500">Saldo restante</span>
-                <span className={`font-bold ${comprovanteRestante === 0 ? 'text-green-700' : 'text-orange-700'}`}>
-                  {comprovanteRestante === 0 ? 'Quitado ✓' : formatarMoeda(comprovanteRestante)}
+                <span className="text-gray-500">{comprovanteRestante < 0 ? 'Crédito' : 'Saldo restante'}</span>
+                <span className={`font-bold ${comprovanteRestante <= 0 ? 'text-green-700' : 'text-orange-700'}`}>
+                  {comprovanteRestante < 0
+                    ? formatarMoeda(Math.abs(comprovanteRestante))
+                    : comprovanteRestante === 0 ? 'Quitado ✓' : formatarMoeda(comprovanteRestante)}
                 </span>
               </div>
             </div>
@@ -1100,7 +1181,7 @@ export default function ClienteDetalhePage() {
             {(() => {
               const v = parseFloat(compManualValor.replace(',', '.'))
               if (!v || v <= 0) return null
-              const restante = Math.max(0, cliente.saldo - v)
+              const restante = cliente.saldo - v
               return (
                 <div className="rounded-xl border-2 border-dashed border-teal-300 bg-teal-50 px-4 py-3 space-y-2">
                   <div className="text-center border-b border-teal-200 pb-2">
@@ -1132,8 +1213,8 @@ export default function ClienteDetalhePage() {
                     )}
                     <div className="flex justify-between border-t border-teal-200 pt-1 mt-1">
                       <span className="text-gray-500">Saldo restante</span>
-                      <span className={`font-bold ${restante === 0 ? 'text-green-700' : 'text-orange-700'}`}>
-                        {restante === 0 ? 'Quitado ✓' : formatarMoeda(restante)}
+                      <span className={`font-bold ${restante <= 0 ? 'text-green-700' : 'text-orange-700'}`}>
+                        {restante < 0 ? `Crédito ${formatarMoeda(Math.abs(restante))}` : restante === 0 ? 'Quitado ✓' : formatarMoeda(restante)}
                       </span>
                     </div>
                   </div>
@@ -1147,7 +1228,7 @@ export default function ClienteDetalhePage() {
               disabled={!compManualValor || parseFloat(compManualValor) <= 0 || !compManualData}
               onClick={() => {
                 const v = parseFloat(compManualValor.replace(',', '.'))
-                const restante = Math.max(0, cliente.saldo - v)
+                const restante = cliente.saldo - v
                 const dataFmt = new Date(compManualData + 'T12:00:00').toLocaleDateString('pt-BR')
                 const nomeFirst = cliente.nome.split(' ')[0]
                 const linhas = [
@@ -1158,9 +1239,11 @@ export default function ClienteDetalhePage() {
                   compManualDesc ? `💳 Forma: ${compManualDesc}` : null,
                   `💰 Valor pago: *${formatarMoeda(v)}*`,
                   `📅 Data: ${dataFmt}`,
-                  restante > 0
-                    ? `⚠️ Saldo restante: ${formatarMoeda(restante)}`
-                    : `✅ Débito quitado!`,
+                  restante < 0
+                    ? `💙 Crédito disponível: ${formatarMoeda(Math.abs(restante))}`
+                    : restante > 0
+                      ? `⚠️ Saldo restante: ${formatarMoeda(restante)}`
+                      : `✅ Débito quitado!`,
                   ``,
                   `Obrigada, ${nomeFirst}! 💛`,
                 ].filter(Boolean).join('\n')
@@ -1229,11 +1312,16 @@ export default function ClienteDetalhePage() {
             </div>
             {(() => {
               const v = parseFloat(valorPagamento.replace(',', '.'))
-              if (!v || v <= 0 || v > cliente.saldo + 0.01) return null
-              const restante = Math.max(0, cliente.saldo - v)
+              if (!v || v <= 0) return null
+              const restante = cliente.saldo - v
               return (
-                <div className={`rounded-lg border px-4 py-3 ${restante === 0 ? 'border-green-300 bg-green-50' : 'border-orange-200 bg-orange-50'}`}>
-                  {restante === 0 ? (
+                <div className={`rounded-lg border px-4 py-3 ${restante <= 0 ? 'border-green-300 bg-green-50' : 'border-orange-200 bg-orange-50'}`}>
+                  {restante < 0 ? (
+                    <>
+                      <p className="text-xs text-blue-600 font-medium">Crédito após pagamento</p>
+                      <p className="text-lg font-bold text-blue-800">{formatarMoeda(Math.abs(restante))}</p>
+                    </>
+                  ) : restante === 0 ? (
                     <p className="text-sm text-green-700 font-medium">Débito será quitado integralmente</p>
                   ) : (
                     <>
@@ -1256,6 +1344,125 @@ export default function ClienteDetalhePage() {
             >
               {registrando && <Loader2 className="w-4 h-4 animate-spin" />}
               {registrando ? 'Registrando...' : 'Confirmar Pagamento'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Dialog débito manual */}
+      <AlertDialog open={dialogDebito} onOpenChange={setDialogDebito}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Lançar Marcado</AlertDialogTitle>
+            <AlertDialogDescription>
+              Adicione um valor que {cliente.nome} ficou de pagar depois.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="valor-debito">Valor marcado (R$)</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium">R$</span>
+                <Input
+                  id="valor-debito"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0.01"
+                  value={valorDebito}
+                  onChange={(e) => setValorDebito(e.target.value)}
+                  placeholder="0,00"
+                  className="h-10 pl-9"
+                  autoFocus
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="desc-debito">Descrição</Label>
+              <Input
+                id="desc-debito"
+                value={descDebito}
+                onChange={(e) => setDescDebito(e.target.value)}
+                placeholder="Ex: peça marcada para pagar depois"
+                className="h-10"
+              />
+            </div>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => { setValorDebito(''); setDescDebito('') }}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDebitoManual}
+              disabled={registrandoDebito || !valorDebito || parseFloat(valorDebito) <= 0}
+              className="gap-2 bg-orange-600 hover:bg-orange-700"
+            >
+              {registrandoDebito && <Loader2 className="w-4 h-4 animate-spin" />}
+              {registrandoDebito ? 'Lançando...' : 'Lançar Marcado'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Dialog crédito manual */}
+      <AlertDialog open={dialogCredito} onOpenChange={setDialogCredito}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Lançar Crédito</AlertDialogTitle>
+            <AlertDialogDescription>
+              Use quando a cliente pagou a mais ou trocou por uma peça mais barata.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="valor-credito">Valor do crédito (R$)</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium">R$</span>
+                <Input
+                  id="valor-credito"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0.01"
+                  value={valorCredito}
+                  onChange={(e) => setValorCredito(e.target.value)}
+                  placeholder="0,00"
+                  className="h-10 pl-9"
+                  autoFocus
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="desc-credito">Descrição</Label>
+              <Input
+                id="desc-credito"
+                value={descCredito}
+                onChange={(e) => setDescCredito(e.target.value)}
+                placeholder="Ex: pagamento a mais, troca por peça mais barata"
+                className="h-10"
+              />
+            </div>
+            {(() => {
+              const valor = parseFloat(valorCredito.replace(',', '.'))
+              if (!valor || valor <= 0) return null
+              const novoSaldo = cliente.saldo - valor
+              return (
+                <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+                  <p className="text-xs text-blue-600 font-medium">Depois do lançamento</p>
+                  <p className="text-lg font-bold text-blue-800">
+                    {novoSaldo < 0 ? `Crédito ${formatarMoeda(Math.abs(novoSaldo))}` : `Saldo ${formatarMoeda(novoSaldo)}`}
+                  </p>
+                </div>
+              )
+            })()}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => { setValorCredito(''); setDescCredito('') }}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleCreditoManual}
+              disabled={registrandoCredito || !valorCredito || parseFloat(valorCredito) <= 0}
+              className="gap-2 bg-blue-600 hover:bg-blue-700"
+            >
+              {registrandoCredito && <Loader2 className="w-4 h-4 animate-spin" />}
+              {registrandoCredito ? 'Lançando...' : 'Lançar Crédito'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

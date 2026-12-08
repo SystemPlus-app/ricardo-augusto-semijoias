@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Printer, FileText, TrendingUp, TrendingDown, Upload, CheckCircle, History, ChevronLeft, ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
+import { Timestamp } from 'firebase/firestore'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts'
@@ -84,6 +85,7 @@ export default function RelatoriosPage() {
   const [totalDespesas, setTotalDespesas] = useState(0)
   const [carregandoDespesas, setCarregandoDespesas] = useState(false)
   const [historicoData, setHistoricoData] = useState<FaturamentoHistorico[]>([])
+  const [vendasAnoAtual, setVendasAnoAtual] = useState<Venda[]>([])
   const [carregandoHistorico, setCarregandoHistorico] = useState(false)
   const [statusImport, setStatusImport] = useState<'idle' | 'importando' | 'concluido'>('idle')
   const [progressoImport, setProgressoImport] = useState(0)
@@ -98,13 +100,20 @@ export default function RelatoriosPage() {
   // Carrega histórico ao entrar na aba comparativo
   useEffect(() => {
     if (aba !== 'comparativo') return
-    if (historicoData.length > 0) return
+    if (historicoData.length > 0 && vendasAnoAtual.length > 0) return
     setCarregandoHistorico(true)
-    buscarFaturamentoHistorico()
-      .then(setHistoricoData)
-      .catch(() => setHistoricoData([]))
+    const inicioAno = new Date(anoAtual, 0, 1)
+    const fimAno = new Date(anoAtual, 11, 31, 23, 59, 59, 999)
+    Promise.all([
+      buscarFaturamentoHistorico().catch(() => []),
+      buscarVendasPorIntervalo(inicioAno, fimAno).catch(() => []),
+    ])
+      .then(([historico, vendas]) => {
+        setHistoricoData(historico)
+        setVendasAnoAtual(vendas)
+      })
       .finally(() => setCarregandoHistorico(false))
-  }, [aba]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [aba, historicoData.length, vendasAnoAtual.length])
 
   // Carrega vendas do dia selecionado
   useEffect(() => {
@@ -583,7 +592,7 @@ export default function RelatoriosPage() {
               )
             }
 
-            if (historicoData.length === 0) {
+            if (historicoData.length === 0 && vendasAnoAtual.length === 0) {
               return (
                 <Card>
                   <CardContent className="pt-8 pb-8 flex flex-col items-center gap-4 text-center">
@@ -619,16 +628,37 @@ export default function RelatoriosPage() {
               )
             }
 
-            const anos = [...new Set(historicoData.map((d) => d.ano))].sort()
+            const totaisAnoAtual = vendasAnoAtual
+              .filter((v) => v.status === 'ativa')
+              .reduce<Record<number, number>>((acc, v) => {
+                const d = v.criadaEm.toDate()
+                const mesVenda = d.getMonth() + 1
+                acc[mesVenda] = (acc[mesVenda] ?? 0) + v.total
+                return acc
+              }, {})
+
+            const historicoComAtual = historicoData.filter((d) => !(d.ano === anoAtual && (totaisAnoAtual[d.mes] ?? 0) > 0))
+            Object.entries(totaisAnoAtual).forEach(([mesVenda, total]) => {
+              if (total <= 0) return
+              historicoComAtual.push({
+                id: `${anoAtual}_${String(mesVenda).padStart(2, '0')}_vendas`,
+                ano: anoAtual,
+                mes: Number(mesVenda),
+                total,
+                importadoEm: Timestamp.now(),
+              })
+            })
+
+            const anos = [...new Set(historicoComAtual.map((d) => d.ano))].sort()
             const totalPorAnoHist = anos.map((a) => ({
               ano: a,
-              total: historicoData.filter((d) => d.ano === a).reduce((s, d) => s + d.total, 0),
+              total: historicoComAtual.filter((d) => d.ano === a).reduce((s, d) => s + d.total, 0),
             }))
 
             const graficoDados = MESES.map((m) => {
               const entry: Record<string, number | string> = { mes: m.label }
               anos.forEach((a) => {
-                const reg = historicoData.find((d) => d.ano === a && d.mes === m.valor)
+                const reg = historicoComAtual.find((d) => d.ano === a && d.mes === m.valor)
                 entry[String(a)] = reg ? reg.total : 0
               })
               return entry
@@ -711,7 +741,7 @@ export default function RelatoriosPage() {
                             <TableRow key={m.valor}>
                               <TableCell className="font-medium">{MESES_FULL[i]}</TableCell>
                               {anos.map((a) => {
-                                const reg = historicoData.find((d) => d.ano === a && d.mes === m.valor)
+                                const reg = historicoComAtual.find((d) => d.ano === a && d.mes === m.valor)
                                 return (
                                   <TableCell key={a} className="text-right text-sm">
                                     {reg && reg.total > 0 ? formatarMoeda(reg.total) : <span className="text-gray-300">—</span>}

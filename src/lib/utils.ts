@@ -15,6 +15,7 @@ export function formatarData(data: Date): string {
 
 export function formatarDataHora(data: Date): string {
   return data.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+}
 
 export function formatarTelefone(telefone: string): string {
   const nums = telefone.replace(/\D/g, '')
@@ -79,4 +80,5 @@ export function diasParaAniversario(aniversario: string): number {
   let proximo = new Date(anoAtual, mes - 1, dia)
   proximo.setHours(0, 0, 0, 0)
   if (proximo < hoje) proximo = new Date(anoAtual + 1, mes - 1, dia)
-  return Math.round((proximo.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24)) 
+  return Math.round((proximo.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24))
+}

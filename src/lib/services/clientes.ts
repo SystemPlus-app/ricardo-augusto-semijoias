@@ -22,7 +22,7 @@ export async function criarCliente(dados: ClienteInput): Promise<string> {
 }
 
 export async function atualizarSaldoCliente(id: string, novoSaldo: number): Promise<void> {
-  await updateDoc(doc(db, COLECAO, id), { saldo: Math.max(0, novoSaldo), atualizadoEm: Timestamp.now() })
+  await updateDoc(doc(db, COLECAO, id), { saldo: novoSaldo, atualizadoEm: Timestamp.now() })
 }
 
 export async function atualizarCliente(id: string, dados: Partial<ClienteInput>): Promise<void> {
@@ -108,7 +108,67 @@ export async function registrarPagamento(
     const cliente = clienteSnap.data() as Cliente
 
     tx.update(clienteRef, {
-      saldo: Math.max(0, cliente.saldo - valor),
+      saldo: cliente.saldo - valor,
+      atualizadoEm: agora,
+    })
+
+    const transacaoRef = doc(collection(db, COLECAO_TRANSACOES))
+    tx.set(transacaoRef, {
+      clienteId,
+      tipo: 'pagamento',
+      valor,
+      descricao,
+      data: agora,
+      status: 'ativa',
+      criadaEm: agora,
+    })
+  })
+}
+
+export async function registrarDebitoCliente(
+  clienteId: string,
+  valor: number,
+  descricao: string = 'Compra marcada'
+): Promise<void> {
+  const agora = Timestamp.now()
+  await runTransaction(db, async (tx) => {
+    const clienteRef = doc(db, COLECAO, clienteId)
+    const clienteSnap = await tx.get(clienteRef)
+    if (!clienteSnap.exists()) throw new Error('Cliente não encontrado')
+    const cliente = clienteSnap.data() as Cliente
+
+    tx.update(clienteRef, {
+      saldo: cliente.saldo + valor,
+      atualizadoEm: agora,
+    })
+
+    const transacaoRef = doc(collection(db, COLECAO_TRANSACOES))
+    tx.set(transacaoRef, {
+      clienteId,
+      tipo: 'compra',
+      valor,
+      descricao,
+      data: agora,
+      status: 'ativa',
+      criadaEm: agora,
+    })
+  })
+}
+
+export async function registrarCreditoCliente(
+  clienteId: string,
+  valor: number,
+  descricao: string = 'Crédito'
+): Promise<void> {
+  const agora = Timestamp.now()
+  await runTransaction(db, async (tx) => {
+    const clienteRef = doc(db, COLECAO, clienteId)
+    const clienteSnap = await tx.get(clienteRef)
+    if (!clienteSnap.exists()) throw new Error('Cliente não encontrado')
+    const cliente = clienteSnap.data() as Cliente
+
+    tx.update(clienteRef, {
+      saldo: cliente.saldo - valor,
       atualizadoEm: agora,
     })
 

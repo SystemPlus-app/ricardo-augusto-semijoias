@@ -8,9 +8,9 @@
 // NEXT_PUBLIC_FIREBASE_APP_ID=
 
 import { initializeApp, getApps, getApp } from 'firebase/app'
-import { getFirestore } from 'firebase/firestore'
-import { getStorage } from 'firebase/storage'
-import { getAuth } from 'firebase/auth'
+import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore'
+import { getStorage, connectStorageEmulator } from 'firebase/storage'
+import { getAuth, connectAuthEmulator } from 'firebase/auth'
 
 const requiredEnvVars = [
   'NEXT_PUBLIC_FIREBASE_API_KEY',
@@ -44,5 +44,21 @@ const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig)
 const db = getFirestore(app)
 const storage = getStorage(app)
 const auth = getAuth(app)
+
+// Conecta ao emulador local quando NEXT_PUBLIC_USE_EMULATOR=true
+// Isso garante que dados reais do cliente NUNCA sejam lidos em desenvolvimento
+if (
+  process.env.NEXT_PUBLIC_USE_EMULATOR === 'true' &&
+  typeof window !== 'undefined'
+) {
+  try {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+    connectFirestoreEmulator(db, '127.0.0.1', 8080)
+    connectStorageEmulator(storage, '127.0.0.1', 9199)
+    console.info('[dev] Conectado ao Firebase Emulator — dados de produção protegidos.')
+  } catch {
+    // Já conectado (hot reload)
+  }
+}
 
 export { app, db, storage, auth }

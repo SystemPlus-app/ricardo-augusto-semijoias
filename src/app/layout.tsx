@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Public_Sans, Great_Vibes, Cormorant_Garamond } from 'next/font/google'
 import './globals.css'
 import { Providers } from './providers'
@@ -22,6 +22,12 @@ const cormorant = Cormorant_Garamond({
 export const metadata: Metadata = {
   title: 'Ricardo Augusto Semijóias — Sistema de Gestão',
   description: 'Sistema de gestão da loja Ricardo Augusto Semijóias',
+}
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

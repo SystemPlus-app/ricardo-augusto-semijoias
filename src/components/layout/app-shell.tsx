@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
 import { Sidebar } from './sidebar'
+import { MobileNav } from './mobile-nav'
 import { BuscaGlobal } from '@/components/BuscaGlobal'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -45,9 +46,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-full">
       <BuscaGlobal />
       <Sidebar />
+      <MobileNav />
       <main className="relative flex-1 overflow-auto">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-[linear-gradient(180deg,oklch(0.55_0.13_32_/_0.07),transparent)]" />
-        <div className="relative p-6 sm:p-8">
+        <div className="relative p-6 pb-28 lg:p-8 lg:pb-8">
           {children}
         </div>
       </main>

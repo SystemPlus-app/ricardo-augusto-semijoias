@@ -150,6 +150,13 @@
   }
 }
 
+/* Mobile safe-area: bottom content clears the tab bar on notched phones */
+@supports (padding: env(safe-area-inset-bottom)) {
+  .mobile-content-bottom {
+    padding-bottom: max(7rem, calc(4.5rem + env(safe-area-inset-bottom)));
+  }
+}
+
 @media print {
   aside, nav, button, .no-print { display: none !important; }
   body { background: white !important; }

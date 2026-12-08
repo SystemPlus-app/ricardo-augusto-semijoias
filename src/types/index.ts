@@ -5,18 +5,18 @@ export type FormaPagamentoTipo =
   | 'getnet'           // bruto cobrado do cliente — apenas controle, não entra no total do dia
   | 'rede'             // bruto cobrado do cliente — apenas controle, não entra no total do dia
   | 'pixnet'           // bruto cobrado do cliente — apenas controle, não entra no total do dia
-  | 'cielo' // bruto cobrado do cliente — apenas controle, não entra no total do dia
+  | 'cielo'           // bruto cobrado do cliente — apenas controle, não entra no total do dia
   | 'getnet_recebido'  // valor líquido creditado pela Getnet — entra no total do dia
-    | 'rede_recebido'    // valor líquido creditado pela Rede — entra no total do dia
+  | 'rede_recebido'    // valor líquido creditado pela Rede — entra no total do dia
   | 'pixnet_recebido'  // valor líquido creditado pelo Pixnet — entra no total do dia
-  | 'cielo_recebido' // valor líquido creditado pela Cielo — entra no total do dia
+  | 'cielo_recebido'  // valor líquido creditado pela Cielo — entra no total do dia
   | 'pix'
   | 'marcado'          // fiado — não entra no total do dia
 
 export interface FormaPagamento {
   tipo: FormaPagamentoTipo
   valor: number
-  valorLiquido?: number // legado: usado em registros antigos de getnet/rede/pixnet
+  valorLiquido?: number // legado: usado em registros antigos de getnet/rede/pixnet/cielo
 }
 
 export interface Cliente {
@@ -27,7 +27,7 @@ export interface Cliente {
   aniversario?: string // format: "DD/MM"
   observacoes?: string
   totalGasto?: number // denormalized: sum of all confirmed purchases
-  saldo: number // amount owed (positive = owes money)
+  saldo: number // positive = amount owed; negative = credit available
   ativo: boolean
   vip?: boolean
   criadoEm: Timestamp
